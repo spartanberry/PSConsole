@@ -53,6 +53,7 @@
     if (mobile.matches) body.classList.toggle("drawer");
     else save("rail", (rail = !rail));
     layout();
+    if (body.classList.contains("drawer")) id("side").querySelector("summary")?.focus();
   };
   function dismiss() {
     body.classList.remove("drawer");
@@ -111,7 +112,7 @@
   }
   id("finder").onclick = () => {
     find();
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     search.select();
   };
   search.oninput = find;
@@ -289,7 +290,7 @@
       const data = new FormData();
       data.append("script", s.Name);
       if (manual.checked) {
-        for (const pair of id("params").value.split(";").filter(Boolean)) {
+        for (const pair of id("params").value.split(";").map(part => part.trim()).filter(Boolean)) {
           const i = pair.indexOf("=");
           if (i < 1) {
             status("err", "Use Key=Value for each parameter.");
@@ -306,7 +307,9 @@
       status("warn", "Running " + s.Name + "...");
       try {
         const j = await request("/run", { method: "POST", body: data });
-        const rows = j.rows || [];
+        const output = j.rows == null ? [] : [].concat(j.rows);
+        const rows = output.filter(row => row != null).map(row =>
+          typeof row === "object" && !Array.isArray(row) ? row : { Value: row });
         if (!j.ok) status("err", j.error || "Script failed.");
         else
           status(
@@ -320,7 +323,19 @@
         run.disabled = false;
       }
     };
-    if (auto) run.click();
+    // Only built-in Operations reports can run from a link without review.
+    const reports = new Set([
+      "93-Get-DefenderAlerts.ps1",
+      "40-Get-ExpiringCredentials.ps1",
+      "81-Get-SdpOpenRequests.ps1",
+      "45-Get-XdrAlerts.ps1",
+      "30-Get-UnifiDevices.ps1",
+      "32-Get-UnifiHealth.ps1",
+      "44-Get-UnifiCameras.ps1",
+      "61-Get-HyperVClusterNodes.ps1",
+      "62-Get-HyperVClusterRoles.ps1",
+    ]);
+    if (auto && params === null && reports.has(s.Name)) run.click();
   }
   function results(s, rows) {
     const box = id("results"),
@@ -338,7 +353,7 @@
     const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
     const value = (v) =>
       typeof v === "object" && v !== null ? JSON.stringify(v) : String(v ?? "");
-    let visible, sort, dir;
+    let visible, sort, dir, sending = false;
     const head = el("tr", "");
     box.querySelector("thead").replaceChildren(head);
     for (const c of cols) {
@@ -367,7 +382,8 @@
             : collator.compare(value(a[sort]), value(b[sort]))),
         );
       id("count").textContent = visible.length + " of " + rows.length + " rows";
-      id("csv").disabled = id("send").disabled = !visible.length;
+      id("csv").disabled = !visible.length;
+      id("send").disabled = sending || !visible.length;
       const fragment = document.createDocumentFragment();
       for (const r of visible) {
         const tr = el("tr", "");
@@ -409,6 +425,7 @@
       data.append("to", to.value);
       data.append("script", s.Name);
       data.append("rows", JSON.stringify(visible));
+      sending = id("send").disabled = true;
       sent.textContent = "Sending...";
       try {
         const j = await request("/email-results", {
@@ -418,6 +435,9 @@
         sent.textContent = j.ok ? "Sent." : j.error || "Send failed.";
       } catch (e) {
         sent.textContent = e.message;
+      } finally {
+        sending = false;
+        id("send").disabled = !visible.length;
       }
     };
   }

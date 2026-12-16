@@ -20,6 +20,8 @@ function Get-Store($Name) {
         @{cloudStatus='pending'}; @{cloudStatus='complete'}
     }
 }
+function Invoke-ManagedScript { @{ok=$true;data=@()} }
+function Get-GraphToken { throw 'Offline test' }
 function Get-AuditTail {
     if ($user.role -ne 'admin') { throw 'Unauthorized audit read' }
     @{ts='2026-04-10T12:01:00';user='demo';action='run';script='02-Get-PasswordsExpiring.ps1';status='success'}
@@ -43,7 +45,7 @@ $require = $ast.Find({param($n) $n -is [Management.Automation.Language.FunctionD
 . ([scriptblock]::Create($require.Extent.Text))
 foreach ($node in $ast.FindAll({param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Add-PodeRoute'},$true)) {
     $path = $node.CommandElements[4].Value
-    if ($path -in '/','/dashboard','/catalog','/dashboard/widgets','/run') {
+    if ($path -in '/','/dashboard','/catalog','/dashboard/widgets','/run','/upload','/email-results') {
         $routes[$path] = [scriptblock]::Create($node.CommandElements[-1].ScriptBlock.Extent.Text.Replace('$using:ScriptDir',"'app/scripts'").Trim('{}'))
     }
 }
@@ -51,12 +53,23 @@ foreach ($case in 'admin','helpdesk','restricted') {
     $features = if ($case -eq 'helpdesk') { 'run','create-user' } else { 'decommission-user' }
     $user = @{username="demo-$case"; role=$(if ($case -eq 'admin') {'admin'} else {'helpdesk'})}
     $WebEvent = @{Session=@{Data=@{user=$user}}}
+    $status = 0
+    $widgets = & $routes['/dashboard/widgets']
+    if ($case -eq 'helpdesk') {
+        if ($widgets.html -notmatch 'Offline test') { throw 'Missing helpdesk widgets' }
+        foreach ($path in '/upload','/run') {
+            $WebEvent.Data = @{script='28-Get-IntuneDevicePrimaryUser.ps1'}
+            $status = 0
+            & $routes[$path]
+            if ($status -ne 403) { throw "Expected denial for $path" }
+        }
+    } elseif ($status -ne 403) { throw 'Widget gate' }
     $landing = & $routes['/dashboard']
     if ($landing -notmatch 'Quick actions' -or $landing -match 'href=.*/admin/veeam') { throw 'Dashboard or gate' }
     if ($case -ne 'admin' -and $landing -match 'href=.(/audit|/admin/config)') { throw 'Admin link' }
     if ($case -eq 'restricted') {
         if ($landing -match 'Pending onboarding|id="widgets"|Script Library') { throw 'Restricted data' }
-        foreach ($path in '/','/catalog','/dashboard/widgets','/run') {
+        foreach ($path in '/','/catalog','/dashboard/widgets','/run','/upload','/email-results') {
             $status = 0
             & $routes[$path]
             if ($status -ne 403) { throw "Expected denial for $path" }

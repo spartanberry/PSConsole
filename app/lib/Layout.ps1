@@ -125,7 +125,7 @@ function Get-AppChrome {
     # (Config > Helpdesk feature access). Compute the helpdesk set ONCE here (one config read) rather than
     # calling Test-Authorized per item. Add-on tabs also require the add-on to be configured.
     $isAdmin = ($role -eq 'admin')
-    $hd = if ($isAdmin) { @() } else { @(Get-HelpdeskFeatures) }
+    $hd = if ($role -ne 'helpdesk') { @() } else { @(Get-HelpdeskFeatures) }
     $items = @(
         @{ href='/dashboard';           key='dashboard';    label='Dashboard';     icon=$script:PSCIcons.dashboard;    show=$true }
         @{ href='/admin/operations';    key='operations';   label='Operations';    icon=$script:PSCIcons.reports;      show=($isAdmin -or ($hd -contains 'operations-view')) }
@@ -156,7 +156,7 @@ function Get-AppChrome {
         if ($links) { $nav += "<details open><summary>$group</summary>$($links -join '')</details>" }
     }
     $hash = [Security.Cryptography.SHA256]::Create()
-    try { $scope = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($User.username.ToLowerInvariant()))) }
+    try { $scope = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes(([string]$User.username).ToLowerInvariant()))) }
     finally { $hash.Dispose() }
     $find = if ($isAdmin -or $hd -contains 'run') { 'Find a script' } else { 'Find a page' }
 
@@ -178,7 +178,7 @@ function Get-AppChrome {
   <div class='right'>$themeBtn$userChip<form method='post' action='/logout'><button class='secondary'>Logout</button></form></div>
 </header>
 <dialog id='searchBox' aria-label='Search workspace'>
-  <input type='search' autofocus aria-label='Search' placeholder='Search pages and available scripts'>
+  <input type='search' autofocus aria-label='Search' placeholder='$find'>
   <button class='secondary' onclick='this.closest("dialog").close()'>Close</button>
   <div id='matches'></div>
 </dialog>

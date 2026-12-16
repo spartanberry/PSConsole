@@ -278,3 +278,6 @@ tbody tr:hover {
     overflow: auto;
   }
 }
+
+.brand img { background: white; padding: 3px; border-radius: 4px; }
+[data-theme="dark"] button.danger { background: #b42335; color: white; }

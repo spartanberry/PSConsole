@@ -82,7 +82,11 @@ function Get-ScriptCatalog {
     $defenderOn = Test-DefenderConfigured
     $hdFeatures = if ($Role -eq 'admin') { @() } else { try { @(Get-HelpdeskFeatures) } catch { @() } }
     @(Get-ChildItem $Dir -Filter *.ps1 -ErrorAction SilentlyContinue | ForEach-Object { Get-ScriptMeta $_.FullName } |
-        Where-Object { (Test-RoleSeesScript $_ $Role $hdFeatures) -and ($_.Category -ne 'Intune' -or $intuneOn) -and ($_.Category -ne 'Veeam' -or $veeamOn) -and ($_.Category -ne 'UniFi' -or $unifiOn) -and ($_.Category -ne 'Hyper-V' -or $hypervOn) -and ($_.Category -ne 'Service Desk' -or $sdpOn) -and ($_.Category -ne 'Defender' -or $defenderOn) })
+        Where-Object { (Test-RoleSeesScript $_ $Role $hdFeatures) -and ($_.Category -ne 'Intune' -or $intuneOn) -and ($_.Category -ne 'Veeam' -or $veeamOn) -and ($_.Category -ne 'UniFi' -or $unifiOn) -and ($_.Category -ne 'Hyper-V' -or $hypervOn) -and ($_.Category -ne 'Service Desk' -or $sdpOn) -and ($_.Category -ne 'Defender' -or $defenderOn) } |
+        Sort-Object @{Expression={
+            $rank = [array]::IndexOf($script:PSCCategoryOrder, $_.Category)
+            if ($rank -lt 0) { $script:PSCCategoryOrder.Count } else { $rank }
+        }}, Category, Name)
 }
 
 # Grouped <optgroup> HTML for a <select>, categories in PSCCategoryOrder then any extras.

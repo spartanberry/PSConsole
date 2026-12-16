@@ -14,7 +14,7 @@ Use a synthetic admin with two available scripts, one pending onboarding record 
 
 ## Behavior and limits
 
-The library uses the authorized catalog. A normal selection uses the open query parameter. Existing Operations links with the script parameter still run an exact visible match immediately. Guided labels use simple Key=Value run examples. Examples are hints and blank values leave script defaults in effect. Use raw mode for other parameters. CSV and email use the filtered rows in display order.
+The library uses the authorized catalog. A normal selection uses the open query parameter. Only allowlisted Operations reports with no URL parameters beyond the script selection auto-run. Other script links open for explicit review and Run. Guided labels use simple Key=Value run examples. Examples are hints and blank values leave script defaults in effect. Use raw mode for other parameters. CSV and email use the filtered rows in display order.
 
 The browser keeps pinned filenames, group visibility, rail and density under a digest of the operator name. Theme remains browser-wide. No parameters, result rows or recipient addresses are saved as preferences. Both helpdesk checks share one background request and can take up to the combined remote timeouts.
 

@@ -11,7 +11,7 @@ const scripts = [
     Example: "Days=14",
   },
   {
-    Name: "12-Get-CloudUsers.ps1",
+    Name: "40-Get-ExpiringCredentials.ps1",
     Category: "Entra ID",
     Synopsis: "Review cloud identities",
     Example: "",
@@ -92,6 +92,7 @@ const scripts = [
     assert(await p.locator("body.rail").count());
     await p.click("#menuToggle");
     await p.keyboard.press("Control+k");
+    await p.keyboard.press("Control+k");
     await p.fill("#searchBox input", "approaching");
     await p.keyboard.press("Enter");
     await p.waitForSelector("#execute");
@@ -118,10 +119,22 @@ const scripts = [
     assert(csv.includes('"-3"'));
     assert(csv.includes("Taylor") && !csv.includes("Morgan"));
     await go("/?script=" + scripts[0].Name + "&params=Days=4");
+    await p.waitForSelector("#execute");
+    assert.equal(runs.length, 1);
+    await p.fill("#params", " =4");
+    await p.click("#execute");
+    await p.getByText("Use Key=Value for each parameter.").waitFor();
+    await p.fill("#params", "Days=4; ");
+    await p.click("#execute");
     await p.waitForSelector("#results tbody td");
     assert.equal(runs.length, 2);
     assert.equal(await p.inputValue("#density"), "comfortable");
     assert(runs[1].includes("p_Days"));
+    await p.route("**/run", route => route.fulfill({
+      json: { ok: true, rows: [null, "Done", { Name: "Taylor" }] },
+    }), { times: 1 });
+    await go("/?script=" + scripts[1].Name);
+    await p.getByText("Done", { exact: true }).waitFor();
     await go("/?script=Unknown");
     await p.waitForSelector(".entry");
     assert.equal(runs.length, 2);
