@@ -43,8 +43,8 @@ const scripts = [
           json: {
             ok: true,
             rows: [
-              { Name: "Taylor", Days: 12 },
-              { Name: "Morgan", Days: 3 },
+              { Name: "Taylor", Days: -3 },
+              { Name: "Morgan", Days: -5 },
             ],
           },
         });
@@ -58,6 +58,25 @@ const scripts = [
       if (process.env.PSC_SHOTS)
         await p.screenshot({ path: "docs/images/workspace-" + name + ".png" });
     };
+    // The upload handler must work even when catalog loading is stalled.
+    let release;
+    const stalled = new Promise(resolve => { release = resolve; });
+    await p.route("**/catalog", async route => {
+      await stalled;
+      await route.fulfill({ json: { scripts } });
+    }, { times: 1 });
+    await p.route("**/upload", route => route.fulfill({ status: 400, body: "Test rejection" }));
+    await go("/");
+    await p.setInputFiles("#upload input", {
+      name: scripts[0].Name, mimeType: "text/plain", buffer: Buffer.from("# synthetic"),
+    });
+    p.once("dialog", dialog => dialog.accept());
+    await p.click("#upload button");
+    await p.getByText("Test rejection").waitFor();
+    assert.equal(new URL(p.url()).search, "");
+    release();
+    await p.waitForSelector(".entry");
+    assert.equal(runs.length, 0);
     if (process.env.PSC_SHOTS) {
       role = "before";
       await go("/dashboard");
@@ -96,6 +115,7 @@ const scripts = [
       await (await download).path(),
       "utf8",
     );
+    assert(csv.includes('"-3"'));
     assert(csv.includes("Taylor") && !csv.includes("Morgan"));
     await go("/?script=" + scripts[0].Name + "&params=Days=4");
     await p.waitForSelector("#results tbody td");

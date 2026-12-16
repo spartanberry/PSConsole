@@ -7,7 +7,7 @@ $($data.open)
     <span id="total" role="status">Loading scripts...</span>
   </div>
   <div id="entries"></div>
-  $(if($data.user.role -eq 'admin'){'<form id="upload" class="fold tools"><label>Upload a script <input required type="file" name="script" accept=".ps1"></label><button>Upload</button><span role="status"></span></form>'})
+  $(if($data.user.role -eq 'admin'){'<form id="upload" method="post" action="/upload" enctype="multipart/form-data" class="fold tools"><label>Upload a script <input required type="file" name="script" accept=".ps1"></label><button disabled>Upload</button><span role="status"></span></form>'})
 </section>
 <section id="runner" hidden>
   <div class="card">

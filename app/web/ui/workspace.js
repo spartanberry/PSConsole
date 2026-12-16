@@ -151,6 +151,24 @@
   if (!loadStatus) return;
   let pins = read("pins", []);
   if (!Array.isArray(pins)) pins = [];
+  if (id("upload")) {
+    id("upload").onsubmit = async (e) => {
+      e.preventDefault();
+      if (!confirm("Upload this script to the catalog?")) return;
+      const form = e.target;
+      try {
+        const r = await fetch("/upload", {
+          method: "POST",
+          body: new FormData(form),
+        });
+        if (!r.ok) throw Error((await r.text()) || "Upload failed");
+        location.assign(r.redirected ? r.url : "/");
+      } catch (err) {
+        form.querySelector("span").textContent = err.message;
+      }
+    };
+    id("upload").querySelector("button").disabled = false;
+  }
   request("/catalog")
     .then((j) => {
       scripts = j.scripts;
@@ -216,22 +234,6 @@
     }
     query.oninput = category.onchange = draw;
     draw();
-    if (id("upload"))
-      id("upload").onsubmit = async (e) => {
-        e.preventDefault();
-        if (!confirm("Upload this script to the catalog?")) return;
-        const form = e.target;
-        try {
-          const r = await fetch("/upload", {
-            method: "POST",
-            body: new FormData(form),
-          });
-          if (!r.ok) throw Error((await r.text()) || "Upload failed");
-          location.assign(r.redirected ? r.url : "/");
-        } catch (err) {
-          form.querySelector("span").textContent = err.message;
-        }
-      };
     const qs = new URLSearchParams(location.search),
       auto = qs.get("script"),
       name = auto || qs.get("open");
@@ -274,7 +276,9 @@
     id("params").placeholder = guided ? example : "Key=Value";
     id("params").value = params || "";
     if (!guided && example)
-      panel.querySelector("p").append(el("small", " Example: " + example));
+      panel.querySelector("p").append(el("small", /^\(no parameters\)$/i.test(example)
+        ? " No parameters needed."
+        : " PowerShell example: " + example + ". Enter parameters here as Key=Value."));
     const run = id("execute"),
       state = id("state");
     function status(kind, text) {
@@ -358,7 +362,9 @@
       );
       if (sort)
         visible.sort(
-          (a, b) => dir * collator.compare(value(a[sort]), value(b[sort])),
+          (a, b) => dir * (typeof a[sort] === "number" && typeof b[sort] === "number"
+            ? a[sort] - b[sort]
+            : collator.compare(value(a[sort]), value(b[sort]))),
         );
       id("count").textContent = visible.length + " of " + rows.length + " rows";
       id("csv").disabled = id("send").disabled = !visible.length;
@@ -375,8 +381,8 @@
     id("csv").onclick = () => {
       const quote = (v) =>
         '"' +
-        value(v)
-          .replace(/^[=+@-]/, "'$&")
+        (/^-\d+(?:\.\d+)?$/.test(value(v)) ? value(v) :
+          value(v).replace(/^[=+@\t\r\n-]/, "'$&"))
           .replaceAll('"', '""') +
         '"';
       const lines = [cols, ...visible.map((r) => cols.map((c) => r[c]))].map(
