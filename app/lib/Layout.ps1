@@ -166,7 +166,7 @@ function Get-AppChrome {
 
     $fouc   = "(function(){try{var t=localStorage.getItem('psc-theme')||'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();"
     $toggle = "function pscToggleTheme(){var h=document.documentElement;var c=(h.getAttribute('data-theme')==='dark')?'light':'dark';h.setAttribute('data-theme',c);try{localStorage.setItem('psc-theme',c);}catch(e){}pscThemeLabel();}function pscThemeLabel(){var s=document.getElementById('themeLbl');if(!s)return;s.textContent=(document.documentElement.getAttribute('data-theme')==='dark')?'Light':'Dark';}pscThemeLabel();"
-    $themeBtn = "<button id='themeBtn' class='secondary' style='padding:5px 10px;display:inline-flex;align-items:center;gap:6px' onclick='pscToggleTheme()'>$($script:PSCIcons.theme)<span id='themeLbl'>Dark</span></button>"
+    $themeBtn = "<button id='themeBtn' aria-label='Toggle theme' class='secondary' style='padding:5px 10px;display:inline-flex;align-items:center;gap:6px' onclick='pscToggleTheme()'>$($script:PSCIcons.theme)<span id='themeLbl'>Dark</span></button>"
 
     $head = "<!DOCTYPE html><html data-theme='light'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>$Title - PSConsole</title>$(Get-AppStyles)<link rel='stylesheet' href='/ui/workspace.css'><script>$fouc</script></head>"
     $open = @"

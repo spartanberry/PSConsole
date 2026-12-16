@@ -31,6 +31,8 @@
   const groups = [...id("side").querySelectorAll("details")];
   let rail = read("rail", false);
   function layout() {
+    document.querySelector(".layout > .main").inert =
+      mobile.matches && body.classList.contains("drawer");
     body.classList.toggle("rail", rail && !mobile.matches);
     menu.setAttribute(
       "aria-expanded",
@@ -244,7 +246,7 @@
       id("total").textContent = "Requested script unavailable.";
       return;
     }
-    runner(s, auto, qs.get("params"));
+    runner(s, auto && [...qs].length === 1, qs.get("params"));
   }
   function runner(s, auto, params) {
     const panel = id("runner"),
@@ -286,6 +288,7 @@
       state.className = "alert " + kind;
       state.textContent = text;
     }
+    let generation = 0;
     run.onclick = async () => {
       const data = new FormData();
       data.append("script", s.Name);
@@ -302,6 +305,7 @@
         for (const input of fields.querySelectorAll("input"))
           if (input.value.trim())
             data.append("p_" + input.name, input.value.trim());
+      const current = ++generation;
       run.disabled = true;
       id("results").hidden = true;
       status("warn", "Running " + s.Name + "...");
@@ -316,7 +320,7 @@
             "ok",
             rows.length ? "Completed." : "Completed. No rows returned.",
           );
-        if (rows.length) results(s, rows);
+        if (rows.length) results(s, rows, () => current === generation);
       } catch (e) {
         status("err", e.message);
       } finally {
@@ -337,7 +341,7 @@
     ]);
     if (auto && params === null && reports.has(s.Name)) run.click();
   }
-  function results(s, rows) {
+  function results(s, rows, isCurrent) {
     const box = id("results"),
       filter = id("filter"),
       density = id("density");
@@ -424,7 +428,11 @@
       const data = new FormData();
       data.append("to", to.value);
       data.append("script", s.Name);
-      data.append("rows", JSON.stringify(visible));
+      // The mail renderer takes its headers from the first row.
+      const mailRows = visible.map(row => Object.fromEntries(
+        cols.map(key => [key, Object.hasOwn(row, key) ? value(row[key]) : ""]),
+      ));
+      data.append("rows", JSON.stringify(mailRows));
       sending = id("send").disabled = true;
       sent.textContent = "Sending...";
       try {
@@ -432,12 +440,12 @@
           method: "POST",
           body: data,
         });
-        sent.textContent = j.ok ? "Sent." : j.error || "Send failed.";
+        if (isCurrent()) sent.textContent = j.ok ? "Sent." : j.error || "Send failed.";
       } catch (e) {
-        sent.textContent = e.message;
+        if (isCurrent()) sent.textContent = e.message;
       } finally {
         sending = false;
-        id("send").disabled = !visible.length;
+        if (isCurrent()) id("send").disabled = !visible.length;
       }
     };
   }
