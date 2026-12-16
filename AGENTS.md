@@ -5,22 +5,23 @@ Git root, remote, branch and working tree. Preserve unrelated changes.
 
 ## Issue workflow
 
-Read the issue, its acceptance criteria, comments and linked work. Use the
-issue number for these commands. A linked PR may have a different number.
+Read the issue, its acceptance criteria, comments and linked work. Replace
+`<issue-number>` with the GitHub issue number. For example, `Explore #7`
+examines issue #7. A linked PR may have a different number.
 
-- **Explore #2** or **Let's look at issue #2** — Inspect the relevant code.
+- `Explore #<issue-number>` or “Let's look at issue #7” — Inspect the relevant code.
   Explain current behavior, options and tradeoffs. Leave files and GitHub unchanged.
-- **Plan #2** — Propose scope, dependencies, implementation steps and tests.
+- `Plan #<issue-number>` — Propose scope, dependencies, implementation steps and tests.
   Flag decisions that need input. Keep the plan in chat unless asked to post it.
-- **Build #2** — Start from current `origin/main` in a dedicated Git worktree
+- `Build #<issue-number>` — Start from current `origin/main` in a dedicated Git worktree
   on a branch such as `feature/2-ui-redesign`. Resume existing work for the
   same issue when appropriate. Implement, test and commit the scoped changes.
   Prepare a PR description. Push and open the PR when authorized.
-- **Review #2** — Compare the linked PR with its base and the acceptance
+- `Review #<issue-number>` — Compare the linked PR with its base and the acceptance
   criteria. Check for regressions, permission changes and missing tests.
   Report findings by severity with file references and reproduction steps.
   Leave the code and GitHub review state unchanged unless asked.
-- **Ship #2** — Confirm which PR resolves the issue. Check the latest revision,
+- `Ship #<issue-number>` — Confirm which PR resolves the issue. Check the latest revision,
   required checks, approvals and unresolved blockers. Merge the approved PR
   through GitHub and verify the issue state. Report any blockers. Treat release
   publication and deployment as separate requests.
@@ -55,6 +56,6 @@ for installation, service hosting and configuration.
 - Run `git diff --check` before staging and `git diff --cached --check` afterward.
   Match each acceptance criterion to evidence or explain what remains untested.
 - Include scope, verification results, risks and rollback steps in the PR.
-  Use `Closes #2` only when the PR completes issue #2. Use `Refs #2` for partial
-  work. Substitute the actual issue number and keep parent issues open until
+  Use `Closes #<issue-number>` only when the PR completes the issue. For
+  partial work, use `Refs #<issue-number>`. Keep parent issues open until
   their acceptance criteria are met.
