@@ -38,16 +38,23 @@ function Get-ScriptCategoryFromName {
 function Get-ScriptMeta {
     param([string]$Path)
     $name = Split-Path -Leaf $Path
-    $cat = ''; $role = ''; $ex = ''
+    $cat = ''; $role = ''; $ex = ''; $summary = ''; $nextSummary = $false
     foreach ($line in (Get-Content -Path $Path -TotalCount 14 -ErrorAction SilentlyContinue)) {
-        if     ($line -match '^\s*\.CATEGORY\s+(.+?)\s*$')   { $cat  = $Matches[1] }
+        # Some headers place a run example between .SYNOPSIS and its description.
+        if ($nextSummary -and $line -notmatch '^\s*\.RUNEXAMPLE\b') {
+            if ($line -match '^\s*([^.#\s].*)$') { $summary = $Matches[1].Trim() }
+            $nextSummary = $false
+        }
+        if ($line -match '^\s*\.SYNOPSIS\s*$') { $nextSummary = $true }
+        elseif ($line -match '^\s*\.CATEGORY\s+(.+?)\s*$')   { $cat  = $Matches[1] }
+        elseif ($line -match '^\s*\.SYNOPSIS\s+(.+?)\s*$') { $summary = $Matches[1] }
         elseif ($line -match '^\s*\.ROLE\s+(.+?)\s*$')       { $role = $Matches[1] }
         elseif ($line -match '^\s*\.RUNEXAMPLE\s+(.+?)\s*$') { $ex   = $Matches[1] }   # per-script params hint for the Run page
     }
     if (-not $cat)  { $cat  = Get-ScriptCategoryFromName $name }
     # Fail-closed: an untagged script is admin-only until it explicitly declares '.ROLE HelpDesk'.
     if (-not $role) { $role = 'Admin' }
-    [PSCustomObject]@{ Name = $name; Category = $cat; Role = $role; Example = $ex }
+    [PSCustomObject]@{ Name = $name; Category = $cat; Role = $role; Example = $ex; Synopsis = $summary }
 }
 
 # Categories that are admin-only by default but can be GRANTED to the helpdesk role via a Config toggle
