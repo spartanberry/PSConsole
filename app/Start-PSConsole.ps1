@@ -114,24 +114,27 @@ Start-PodeServer -RootPath (Join-Path $AppRoot 'web') -Threads 5 {
     Add-PodeRoute -Method Get -Path '/' -ScriptBlock {
         if (-not (Require 'run' $WebEvent)) { return }
         $u = $WebEvent.Session.Data.user
-        # Scripts grouped by category (Active Directory / Entra ID / Intune), filtered to this role and
-        # to the Intune add-on gate. Built as <optgroup> HTML in the route (same pattern as other pages).
-        $scriptsHtml = Get-ScriptOptionsHtml -Dir $using:ScriptDir -Role $u.role
-        $examplesJson = Get-ScriptExamplesJson -Dir $using:ScriptDir -Role $u.role
-        $chrome = Get-AppChrome -Active 'run' -User $u -Title 'Run scripts' -Subtitle 'Execute a curated PowerShell script' -HasLogo ([bool]((Get-Store config).logoFile))
-        Write-PodeViewResponse -Path 'dashboard' -Data @{ user=$u; scriptsHtml=$scriptsHtml; examplesJson=$examplesJson; head=$chrome.head; open=$chrome.open; close=$chrome.close }
+        $chrome = Get-AppChrome -Active 'run' -User $u -Title 'Script Library' -HasLogo ([bool]((Get-Store config).logoFile))
+        Write-PodeViewResponse -Path 'dashboard' -Data @{ user=$u; head=$chrome.head; open=$chrome.open; close=$chrome.close }
+    }
+
+    Add-PodeStaticRoute -Path '/ui' -Source './ui'
+    Add-PodeRoute -Method Get -Path '/catalog' -ScriptBlock {
+        if (-not (Require 'run' $WebEvent)) { return }
+        $u = $WebEvent.Session.Data.user
+        Write-PodeJsonResponse -Value @{ scripts = @(Get-ScriptCatalog -Dir $using:ScriptDir -Role $u.role) }
     }
 
     # Overview dashboard - available to admin AND helpdesk. Admins see recent audit activity; helpdesk
     # see "passwords expiring (7d)" + "recent failed Entra sign-ins" instead (no audit access).
     Add-PodeRoute -Method Get -Path '/dashboard' -ScriptBlock {
-        if (-not (Require 'run' $WebEvent)) { return }
         $u = $WebEvent.Session.Data.user
-        $scriptDir = $using:ScriptDir
-        $q = @(Get-Store onboarding)
-        $pending = @($q | Where-Object { $_.cloudStatus -ne 'complete' }).Count
-        $scriptCount = @(Get-ChildItem $scriptDir -Filter *.ps1).Count
-
+        if (-not $u) { Move-PodeResponseUrl -Url '/login'; return }
+        $lower = ''
+        $pending = $null
+        if (Test-Authorized $u.role 'create-user') {
+            $pending = @(Get-Store onboarding | Where-Object { $_ -and $_.cloudStatus -ne 'complete' }).Count
+        }
         if ($u.role -eq 'admin') {
             $recentRows = (@(Get-AuditTail 8) | ForEach-Object {
                 $ts = try { ([datetime]$_.ts).ToString('MM/dd/yyyy h:mm tt') } catch { [string]$_.ts }
@@ -148,43 +151,54 @@ Start-PodeServer -RootPath (Join-Path $AppRoot 'web') -Threads 5 {
 </div>
 "@
         }
-        else {
-            # Helpdesk widgets - run the read-only scripts directly (short timeout; failures degrade
-            # gracefully). No Write-Audit here: viewing the dashboard is not a script "run".
-            $pwHtml = ''
-            try {
-                $r = Invoke-ManagedScript -Path (Join-Path $scriptDir '02-Get-PasswordsExpiring.ps1') -Parameters @{ Days = 7 } -TimeoutSec 20
-                if ($r.ok) {
-                    # Dashboard shows only NOT-yet-expired accounts (positive days left); already-expired
-                    # (negative) are excluded here but still appear when the script is run manually.
-                    $rows = @(@($r.data) | Where-Object { [double]$_.DaysLeft -gt 0 } | Sort-Object DaysLeft)
-                    if ($rows.Count) {
-                        $pwHtml = ($rows | ForEach-Object {
-                            $exp = try { ([datetime]$_.Expires).ToString('MM/dd/yyyy') } catch { [string]$_.Expires }
-                            "<tr><td>$(ConvertTo-PSCEncoded ([string]$_.DisplayName))<br><span class='note'>$(ConvertTo-PSCEncoded ([string]$_.SamAccountName))</span></td><td>$(ConvertTo-PSCEncoded ([string]$_.Email))</td><td>$exp</td><td>$(ConvertTo-PSCEncoded ([string]$_.DaysLeft))</td></tr>"
-                        }) -join ''
-                    } else { $pwHtml = "<tr><td colspan='4' class='note'>No passwords expiring in the next 7 days.</td></tr>" }
-                } else { $pwHtml = "<tr><td colspan='4' class='note'>Unavailable: $(ConvertTo-PSCEncoded ([string]$r.error))</td></tr>" }
-            } catch { $pwHtml = "<tr><td colspan='4' class='note'>Unavailable.</td></tr>" }
+        elseif (Test-Authorized $u.role 'run') {
+            $lower = '<section id="widgets" aria-live="polite">Loading account status...</section>'
+        }
 
-            # Last 10 failed sign-ins: query Graph directly for just the newest page of FAILURES
-            # (server-side filter + top 10, no auto-paging) - ~2s vs 30s+ for scanning all sign-ins.
-            $failHtml = ''
-            try {
-                $tok = Get-GraphToken
-                $gh  = @{ Authorization = "Bearer $tok"; ConsistencyLevel = 'eventual' }
-                $resp = Invoke-RestMethod -Headers $gh -TimeoutSec 15 -Uri "https://graph.microsoft.com/v1.0/auditLogs/signIns?`$filter=status/errorCode ne 0&`$top=10"
-                $rows = @($resp.value)
+        $chrome = Get-AppChrome -Active 'dashboard' -User $u -Title 'Dashboard' -HasLogo ([bool]((Get-Store config).logoFile))
+        Write-PodeViewResponse -Path 'admin-dashboard' -Data @{ user=$u; pending=$pending; lower=$lower; head=$chrome.head; open=$chrome.open; close=$chrome.close }
+    }
+
+    Add-PodeRoute -Method Get -Path '/dashboard/widgets' -ScriptBlock {
+        if (-not (Require 'run' $WebEvent)) { return }
+        if ($WebEvent.Session.Data.user.role -ne 'helpdesk') { Set-PodeResponseStatus -Code 403; return }
+        $scriptDir = $using:ScriptDir
+        # Helpdesk widgets - run the read-only scripts directly (short timeout; failures degrade
+        # gracefully). No Write-Audit here: viewing the dashboard is not a script "run".
+        $pwHtml = ''
+        try {
+            $r = Invoke-ManagedScript -Path (Join-Path $scriptDir '02-Get-PasswordsExpiring.ps1') -Parameters @{ Days = 7 } -TimeoutSec 20
+            if ($r.ok) {
+                # Dashboard shows only NOT-yet-expired accounts (positive days left); already-expired
+                # (negative) are excluded here but still appear when the script is run manually.
+                $rows = @(@($r.data) | Where-Object { [double]$_.DaysLeft -gt 0 } | Sort-Object DaysLeft)
                 if ($rows.Count) {
-                    $failHtml = ($rows | ForEach-Object {
-                        $t   = try { ([datetime]$_.createdDateTime).ToString('MM/dd/yyyy h:mm tt') } catch { [string]$_.createdDateTime }
-                        $loc = (@($_.location.city, $_.location.countryOrRegion) | Where-Object { $_ }) -join ', '
-                        "<tr><td>$t</td><td>$(ConvertTo-PSCEncoded ([string]$_.userPrincipalName))</td><td>$(ConvertTo-PSCEncoded ([string]$_.status.failureReason))</td><td>$(ConvertTo-PSCEncoded ([string]$_.ipAddress))</td><td>$(ConvertTo-PSCEncoded ([string]$loc))</td></tr>"
+                    $pwHtml = ($rows | ForEach-Object {
+                        $exp = try { ([datetime]$_.Expires).ToString('MM/dd/yyyy') } catch { [string]$_.Expires }
+                        "<tr><td>$(ConvertTo-PSCEncoded ([string]$_.DisplayName))<br><span class='note'>$(ConvertTo-PSCEncoded ([string]$_.SamAccountName))</span></td><td>$(ConvertTo-PSCEncoded ([string]$_.Email))</td><td>$(ConvertTo-PSCEncoded $exp)</td><td>$(ConvertTo-PSCEncoded ([string]$_.DaysLeft))</td></tr>"
                     }) -join ''
-                } else { $failHtml = "<tr><td colspan='5' class='note'>No recent failed sign-ins.</td></tr>" }
-            } catch { $failHtml = "<tr><td colspan='5' class='note'>Unavailable: $(ConvertTo-PSCEncoded ([string]$_.Exception.Message))</td></tr>" }
+                } else { $pwHtml = "<tr><td colspan='4' class='note'>No passwords expiring in the next 7 days.</td></tr>" }
+            } else { $pwHtml = "<tr><td colspan='4' class='note'>Unavailable: $(ConvertTo-PSCEncoded ([string]$r.error))</td></tr>" }
+        } catch { $pwHtml = "<tr><td colspan='4' class='note'>Unavailable.</td></tr>" }
 
-            $lower = @"
+        # Last 10 failed sign-ins: query Graph directly for just the newest page of FAILURES
+        # (server-side filter + top 10, no auto-paging) - ~2s vs 30s+ for scanning all sign-ins.
+        $failHtml = ''
+        try {
+            $tok = Get-GraphToken
+            $gh  = @{ Authorization = "Bearer $tok"; ConsistencyLevel = 'eventual' }
+            $resp = Invoke-RestMethod -Headers $gh -TimeoutSec 15 -Uri "https://graph.microsoft.com/v1.0/auditLogs/signIns?`$filter=status/errorCode ne 0&`$top=10"
+            $rows = @($resp.value)
+            if ($rows.Count) {
+                $failHtml = ($rows | ForEach-Object {
+                    $t   = try { ([datetime]$_.createdDateTime).ToString('MM/dd/yyyy h:mm tt') } catch { [string]$_.createdDateTime }
+                    $loc = (@($_.location.city, $_.location.countryOrRegion) | Where-Object { $_ }) -join ', '
+                    "<tr><td>$(ConvertTo-PSCEncoded $t)</td><td>$(ConvertTo-PSCEncoded ([string]$_.userPrincipalName))</td><td>$(ConvertTo-PSCEncoded ([string]$_.status.failureReason))</td><td>$(ConvertTo-PSCEncoded ([string]$_.ipAddress))</td><td>$(ConvertTo-PSCEncoded ([string]$loc))</td></tr>"
+                }) -join ''
+            } else { $failHtml = "<tr><td colspan='5' class='note'>No recent failed sign-ins.</td></tr>" }
+        } catch { $failHtml = "<tr><td colspan='5' class='note'>Unavailable: $(ConvertTo-PSCEncoded ([string]$_.Exception.Message))</td></tr>" }
+
+        $lower = @"
 <div class="card">
   <h3>Passwords expiring within 7 days</h3>
   <div style="overflow-x:auto"><table>
@@ -200,10 +214,7 @@ Start-PodeServer -RootPath (Join-Path $AppRoot 'web') -Threads 5 {
   </table></div>
 </div>
 "@
-        }
-
-        $chrome = Get-AppChrome -Active 'dashboard' -User $u -Title 'Dashboard' -Subtitle 'Overview' -HasLogo ([bool]((Get-Store config).logoFile))
-        Write-PodeViewResponse -Path 'admin-dashboard' -Data @{ user=$u; pending=$pending; scriptCount=$scriptCount; lower=$lower; head=$chrome.head; open=$chrome.open; close=$chrome.close }
+        Write-PodeJsonResponse -Value @{ html = $lower }
     }
 
     # ---- User provisioning (admin-only for now; Phase 1 = on-prem AD create) ----

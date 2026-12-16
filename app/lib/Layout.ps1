@@ -125,11 +125,11 @@ function Get-AppChrome {
     # (Config > Helpdesk feature access). Compute the helpdesk set ONCE here (one config read) rather than
     # calling Test-Authorized per item. Add-on tabs also require the add-on to be configured.
     $isAdmin = ($role -eq 'admin')
-    $hd = if ($isAdmin) { @() } else { @(Get-HelpdeskFeatures) }
+    $hd = if ($role -ne 'helpdesk') { @() } else { @(Get-HelpdeskFeatures) }
     $items = @(
         @{ href='/dashboard';           key='dashboard';    label='Dashboard';     icon=$script:PSCIcons.dashboard;    show=$true }
         @{ href='/admin/operations';    key='operations';   label='Operations';    icon=$script:PSCIcons.reports;      show=($isAdmin -or ($hd -contains 'operations-view')) }
-        @{ href='/';                    key='run';          label='Run Scripts';   icon=$script:PSCIcons.run;          show=($isAdmin -or ($hd -contains 'run')) }
+        @{ href='/';                    key='run';          label='Script Library';   icon=$script:PSCIcons.run;          show=($isAdmin -or ($hd -contains 'run')) }
         @{ href='/users/new';           key='create';       label='Create User';   icon=$script:PSCIcons.create;       show=($isAdmin -or ($hd -contains 'create-user')) }
         @{ href='/users/onboarding';    key='onboarding';   label='Onboarding';    icon=$script:PSCIcons.onboarding;   show=($isAdmin -or ($hd -contains 'create-user')) }
         @{ href='/users/decommission';  key='decommission'; label='Decommission';  icon=$script:PSCIcons.decommission; show=($isAdmin -or ($hd -contains 'decommission-user')) }
@@ -140,10 +140,25 @@ function Get-AppChrome {
         @{ href='/admin/config';        key='config';       label='Config';        icon=$script:PSCIcons.config;       show=$isAdmin }
         @{ href='/audit';               key='audit';        label='Audit';         icon=$script:PSCIcons.audit;        show=$isAdmin }
     )
-    $nav = ($items | Where-Object { $_.show } | ForEach-Object {
-        $cls = if ($_.key -eq $Active) { 'nav-item active' } else { 'nav-item' }
-        "<a class='$cls' href='$($_.href)'>$($_.icon)<span>$($_.label)</span></a>"
-    }) -join ''
+    $nav = ''
+    $groups = [ordered]@{
+        Workspace = 'dashboard','run'
+        Identity = 'create','onboarding','decommission'
+        Operations = 'operations','reports','veeam','hyperv','inventory'
+        Admin = 'config','audit'
+    }
+    foreach ($group in $groups.Keys) {
+        $links = foreach ($item in $items) {
+            if (!$item.show -or $item.key -notin $groups[$group]) { continue }
+            $current = if ($item.key -eq $Active) { "aria-current='page' class='nav-item active'" } else { "class='nav-item'" }
+            "<a $current data-key='$($item.key)' title='$($item.label)' aria-label='$($item.label)' href='$($item.href)'>$($item.icon)<span>$($item.label)</span></a>"
+        }
+        if ($links) { $nav += "<details open><summary>$group</summary>$($links -join '')</details>" }
+    }
+    $hash = [Security.Cryptography.SHA256]::Create()
+    try { $scope = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes(([string]$User.username).ToLowerInvariant()))) }
+    finally { $hash.Dispose() }
+    $find = if ($isAdmin -or $hd -contains 'run') { 'Find a script' } else { 'Find a page' }
 
     $brandInner = if ($HasLogo) { "<img src='/logo' alt='PSConsole' style='max-height:50px;max-width:196px'>" } else { "$($script:PSCIcons.brand)<span>PSConsole</span>" }
     $sub  = if ($Subtitle) { "<span class='sub'>$Subtitle</span>" } else { '' }
@@ -151,10 +166,25 @@ function Get-AppChrome {
 
     $fouc   = "(function(){try{var t=localStorage.getItem('psc-theme')||'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();"
     $toggle = "function pscToggleTheme(){var h=document.documentElement;var c=(h.getAttribute('data-theme')==='dark')?'light':'dark';h.setAttribute('data-theme',c);try{localStorage.setItem('psc-theme',c);}catch(e){}pscThemeLabel();}function pscThemeLabel(){var s=document.getElementById('themeLbl');if(!s)return;s.textContent=(document.documentElement.getAttribute('data-theme')==='dark')?'Light':'Dark';}pscThemeLabel();"
-    $themeBtn = "<button id='themeBtn' class='secondary' style='padding:5px 10px;display:inline-flex;align-items:center;gap:6px' onclick='pscToggleTheme()'>$($script:PSCIcons.theme)<span id='themeLbl'>Dark</span></button>"
+    $themeBtn = "<button id='themeBtn' aria-label='Toggle theme' class='secondary' style='padding:5px 10px;display:inline-flex;align-items:center;gap:6px' onclick='pscToggleTheme()'>$($script:PSCIcons.theme)<span id='themeLbl'>Dark</span></button>"
 
-    $head = "<!DOCTYPE html><html data-theme='light'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>$Title - PSConsole</title>$(Get-AppStyles)<script>$fouc</script></head>"
-    $open = "<body><div class='layout'><aside class='sidebar'><div class='brand'>$brandInner</div><nav class='nav'>$nav</nav></aside><div class='main'><header class='topbar'><div><span class='title'>$Title</span>$sub</div><div class='right'>$themeBtn$userChip<form method='post' action='/logout' style='margin:0'><button class='secondary' style='padding:5px 11px'>Logout</button></form></div></header><main class='content'>"
-    $close = "</main></div></div><script>$toggle</script></body></html>"
+    $head = "<!DOCTYPE html><html data-theme='light'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>$Title - PSConsole</title>$(Get-AppStyles)<link rel='stylesheet' href='/ui/workspace.css'><script>$fouc</script></head>"
+    $open = @"
+<body data-scope='$scope'>
+<header class='topbar'>
+  <button id='menuToggle' aria-label='Toggle navigation' aria-controls='side'>&#9776;</button>
+  <a class='brand' href='/dashboard'>$brandInner</a>
+  <button id='finder'>$find <kbd>Ctrl / Cmd K</kbd></button>
+  <div class='right'>$themeBtn$userChip<form method='post' action='/logout'><button class='secondary'>Logout</button></form></div>
+</header>
+<dialog id='searchBox' aria-label='Search workspace'>
+  <input type='search' autofocus aria-label='Search' placeholder='$find'>
+  <button class='secondary' onclick='this.closest("dialog").close()'>Close</button>
+  <div id='matches'></div>
+</dialog>
+<div class='layout'><aside id='side' class='sidebar'><nav class='nav'>$nav</nav></aside>
+<div class='main'><main class='content'><h1>$Title</h1>$sub
+"@
+    $close = "</main></div></div><script>$toggle</script><script src='/ui/workspace.js'></script></body></html>"
     @{ head = $head; open = $open; close = $close }
 }
