@@ -32,9 +32,30 @@ async function loadAudit(from,to){
  if(from)qs.push('from='+encodeURIComponent(from));
  if(to)qs.push('to='+encodeURIComponent(to));
  if(qs.length)url+='?'+qs.join('&');
- const r=await fetch(url);const j=await r.json();
- if(request !== auditRequest) return;
- renderAudit([].concat(j.rows||[]),from||'',to||'');
+ const status = document.getElementById('auditCount');
+ document.getElementById('out').replaceChildren();
+ status.textContent = 'Loading audit events...';
+ try {
+   const response = await fetch(url, {cache:'no-store'});
+   if(request !== auditRequest) return;
+   if(response.redirected || response.status === 401){
+     status.textContent = 'Session expired. Sign in again.';
+     return;
+   }
+   if(response.status === 403){
+     status.textContent = 'Access denied. You cannot view audit events.';
+     return;
+   }
+   if(!response.ok) throw new Error();
+   const data = await response.json();
+   if(request !== auditRequest) return;
+   if(!data || !Object.hasOwn(data,'rows')) throw new Error();
+   renderAudit([].concat(data.rows ?? []),from||'',to||'');
+ } catch {
+   if(request !== auditRequest) return;
+   document.getElementById('out').replaceChildren();
+   status.textContent = 'Could not load audit events. Try again.';
+ }
 }
 function clearAuditFilter(){
  document.getElementById('afrom').value = '';

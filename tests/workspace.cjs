@@ -247,6 +247,49 @@ const scripts = [
     assert(await clear.evaluate(el => el === document.activeElement));
     assert.equal(await p.inputValue("#afrom"), "");
     assert.equal(await p.inputValue("#ato"), "");
+    const auditUrl = "**/admin/audit*";
+    const retry = "Could not load audit events. Try again.";
+    for (const [respond, message] of [
+      [r => r.fulfill({ status: 403, body: "Forbidden" }), "Access denied. You cannot view audit events."],
+      [r => r.fulfill({ status: 500, json: { error: "Unavailable" } }), retry],
+      [r => r.fulfill({ status: 401 }), "Session expired. Sign in again."],
+      [r => r.abort(), retry],
+      [r => r.fulfill({ json: {} }), retry],
+    ]) {
+      await p.route(auditUrl, respond, { times: 1 });
+      await apply.press("Enter");
+      await p.getByText(message, { exact: true }).waitFor();
+      assert.equal(await p.locator("#out").innerHTML(), "");
+      await clear.press("Enter");
+      await p.getByText("Demo", { exact: true }).waitFor();
+    }
+    // Simulate the final response without following a redirect outside the fixture.
+    await p.evaluate(() => {
+      const original = window.fetch;
+      window.fetch = async () => {
+        window.fetch = original;
+        return { redirected: true, ok: true };
+      };
+    });
+    await apply.press("Enter");
+    await p.getByText("Session expired. Sign in again.", { exact: true }).waitFor();
+    assert.equal(await p.locator("#out").innerHTML(), "");
+    let releaseAudit;
+    const holdAudit = new Promise(resolve => { releaseAudit = resolve; });
+    await p.route(auditUrl, async route => {
+      await holdAudit;
+      await route.abort();
+    }, { times: 1 });
+    await apply.press("Enter");
+    await p.getByText("Loading audit events...").waitFor();
+    assert.equal(await p.locator("#auditExport").count(), 0);
+    await clear.press("Enter");
+    await p.getByText("Demo", { exact: true }).waitFor();
+    const failed = p.waitForEvent("requestfailed", req => req.url().includes("/admin/audit"));
+    releaseAudit();
+    await failed;
+    await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+    assert.match(await p.innerText("#auditCount"), /^2 event/);
     await p.setViewportSize({ width: 375, height: 750 });
     await fits();
     role = "helpdesk";
