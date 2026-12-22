@@ -187,6 +187,8 @@ const scripts = [
         const accents = new Set();
         for (const color of ["teal", "violet", "amber", "slate", "rose", "default"]) {
           await p.click("#colors");
+          if (process.env.PSC_DESIGNS && design === "focus" && theme === "dark" && color === "violet")
+            await p.screenshot({ path: "docs/images/workspace-colors.png" });
           await p.click('#swatches [data-palette="' + color + '"]');
           await p.keyboard.press("Escape");
           assert.equal(await p.getAttribute("html", "data-palette"), color);

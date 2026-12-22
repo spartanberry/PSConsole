@@ -59,3 +59,7 @@ for installation, service hosting and configuration.
   Use `Closes #<issue-number>` only when the PR completes the issue. For
   partial work, use `Refs #<issue-number>`. Keep parent issues open until
   their acceptance criteria are met.
+- Embed captioned screenshots in every PR description. For UI changes, show
+  the same task before and after. For other changes, capture a relevant test
+  result, command output or rendered documentation. Use synthetic data only.
+  Inspect images for private details and verify the embedded images load.
