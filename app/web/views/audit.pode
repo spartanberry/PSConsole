@@ -1,6 +1,15 @@
 $($data.head)
 $($data.open)
 
+<div class="card tools">
+  <label for="afrom">From</label>
+  <input type="datetime-local" id="afrom">
+  <label for="ato">To</label>
+  <input type="datetime-local" id="ato">
+  <button class="secondary" onclick="applyAuditFilter()">Apply</button>
+  <button class="secondary" onclick="clearAuditFilter()">Clear</button>
+  <span class="note" role="status" id="auditCount"></span>
+</div>
 <div id="out"></div>
 
 <script>
@@ -16,21 +25,30 @@ function fmtTs(v){
 function csv(rows){const cols=Object.keys(rows[0]);
  const c=[cols.join(',')].concat(rows.map(r=>cols.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))).join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv'}));a.download='audit.csv';a.click();}
+let auditRequest = 0;
 async function loadAudit(from,to){
+ const request = ++auditRequest;
  let url='/admin/audit';const qs=[];
  if(from)qs.push('from='+encodeURIComponent(from));
  if(to)qs.push('to='+encodeURIComponent(to));
  if(qs.length)url+='?'+qs.join('&');
  const r=await fetch(url);const j=await r.json();
+ if(request !== auditRequest) return;
  renderAudit([].concat(j.rows||[]),from||'',to||'');
+}
+function clearAuditFilter(){
+ document.getElementById('afrom').value = '';
+ document.getElementById('ato').value = '';
+ loadAudit();
 }
 function applyAuditFilter(){loadAudit(document.getElementById('afrom').value,document.getElementById('ato').value);}
 function renderAudit(rows,from,to){
  const o=document.getElementById('out');
- let bar='<div class="card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px"><b style="margin-right:4px">Audit</b> <label for="afrom">From</label> <input type="datetime-local" id="afrom" value="'+aesc(from)+'"> <label for="ato">To</label> <input type="datetime-local" id="ato" value="'+aesc(to)+'"> <button class="secondary" onclick="applyAuditFilter()">Apply</button> <button class="secondary" onclick="loadAudit()">Clear</button> <span class="note">'+rows.length+' event(s), newest first'+((from||to)?' (filtered)':'')+'</span></div></div>';
- if(!rows.length){o.innerHTML=bar+'<div class="card"><p class="note" style="margin:0">No events'+((from||to)?' in that range':'')+'.</p></div>';return;}
+ document.getElementById('auditCount').textContent =
+   rows.length+' event(s), newest first'+((from||to)?' (filtered)':'');
+ if(!rows.length){o.innerHTML='<div class="card"><p class="note" style="margin:0">No events'+((from||to)?' in that range':'')+'.</p></div>';return;}
  const cols=Object.keys(rows[0]);
- let h=bar+'<div class="card"><div class="record-scroll" tabindex="0" role="region" aria-label="Audit events"><table><tr>'+cols.map(c=>'<th>'+aesc(c)+'</th>').join('')+'</tr>';
+ let h='<div class="card"><div class="record-scroll" tabindex="0" role="region" aria-label="Audit events"><table><tr>'+cols.map(c=>'<th>'+aesc(c)+'</th>').join('')+'</tr>';
  rows.forEach(r=>{h+='<tr>'+cols.map(c=>'<td>'+(c==='ts'?fmtTs(r[c]):acell(r[c]))+'</td>').join('')+'</tr>';});
  h+='</table></div><div style="margin-top:12px"><button id="auditExport">Export CSV</button></div></div>';
  o.innerHTML=h;

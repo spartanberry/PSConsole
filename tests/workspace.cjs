@@ -34,6 +34,10 @@ const scripts = [
       requests.push(name);
       if (name.startsWith("/ui/"))
         return route.fulfill({ path: path.resolve("app/web" + name) });
+      if (name === "/admin/audit" && url.searchParams.has("to"))
+        return route.fulfill({ json: { rows: [] } });
+      if (name === "/admin/audit" && url.searchParams.has("from"))
+        return route.fulfill({ json: { rows: { user: "O'Neil", action: "run" } } });
       if (name === "/admin/audit")
         return route.fulfill({ json: { rows: [{ user: "O'Neil", action: "run" }, { user: "Demo", action: "view" }] } });
       if (name === "/audit" || name === "/users/onboarding")
@@ -220,8 +224,29 @@ const scripts = [
     await go("/audit");
     assert.equal(await p.getAttribute("html", "data-palette"), "amber");
     await p.getByLabel("From", { exact: true }).fill("2026-01-01T00:00");
-    await p.getByText("Apply", { exact: true }).click();
+    const apply = p.getByRole("button", { name: "Apply", exact: true });
+    await apply.press("Enter");
     await p.getByText(/filtered/).waitFor();
+    assert(await apply.evaluate(el => el === document.activeElement));
+    if (process.env.PSC_REVIEW_SHOTS)
+      await p.screenshot({ path: "docs/images/workspace-audit.png" });
+    const auditDownload = p.waitForEvent("download");
+    await p.click("#auditExport");
+    const file = await auditDownload;
+    assert.equal(file.suggestedFilename(), "audit.csv");
+    assert.equal(require("node:fs").readFileSync(await file.path(), "utf8"),
+      'user,action\n"O\'Neil","run"');
+    await p.fill("#ato", "2026-01-02T00:00");
+    await apply.press("Enter");
+    await p.getByText("No events in that range.").waitFor();
+    assert(await apply.evaluate(el => el === document.activeElement));
+    assert.equal(await p.locator("#auditExport").count(), 0);
+    const clear = p.getByRole("button", { name: "Clear", exact: true });
+    await clear.press("Enter");
+    await p.getByText("Demo", { exact: true }).waitFor();
+    assert(await clear.evaluate(el => el === document.activeElement));
+    assert.equal(await p.inputValue("#afrom"), "");
+    assert.equal(await p.inputValue("#ato"), "");
     await p.setViewportSize({ width: 375, height: 750 });
     await fits();
     role = "helpdesk";
@@ -230,8 +255,14 @@ const scripts = [
     assert.equal(await p.getAttribute("html", "data-theme"), "light");
     await p.selectOption("#design", "focus");
     assert.equal(await p.getAttribute("html", "data-palette"), "default");
+    for (const [term, count] of [["resolved", 0], ["7d", 0], [" PENDING ", 1], ["", 2]]) {
+      await p.fill("#queueSearch", term);
+      assert.equal(await p.locator("#queue tr:visible").count(), count + 1);
+    }
     await p.fill("#queueSearch", "taylor");
-    await p.getByText("1 matching records").waitFor();
+    await p.getByText("1 matching record").waitFor();
+    if (process.env.PSC_REVIEW_SHOTS)
+      await p.screenshot({ path: "docs/images/workspace-queue.png", fullPage: true });
     await fits();
     p.once("dialog", dialog => dialog.dismiss());
     await p.getByText("Run onboarding now").click();

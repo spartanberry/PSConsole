@@ -51,10 +51,10 @@ queueSearch.oninput = () => {
   let count = 0;
   for (const row of document.querySelectorAll('#queue tr')) {
     if (row.cells.length !== 9 || row.cells[0].tagName === 'TH') continue;
-    row.hidden = !Array.from(row.cells).some(cell => cell.textContent.toLowerCase().includes(query));
+    row.hidden = !Array.from(row.cells).slice(0, -1).some(cell => cell.textContent.toLowerCase().includes(query));
     if (!row.hidden) count++;
   }
-  document.getElementById('queueCount').textContent = count + ' matching records';
+  document.getElementById('queueCount').textContent = count + (count === 1 ? ' matching record' : ' matching records');
 };
 async function runNow(){
   if (!confirm('Process the entire onboarding queue, including records hidden by search?')) return;
