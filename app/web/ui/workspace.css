@@ -281,3 +281,31 @@ tbody tr:hover {
 
 .brand img { background: white; padding: 3px; border-radius: 4px; }
 [data-theme="dark"] button.danger { background: #b42335; color: white; }
+
+.record-scroll { overflow: auto; margin-top: 12px; }
+#design { width: 100px; padding: 6px; }
+[data-design="focus"] .content { width: 100%; max-width: 1080px; margin: auto; margin-top: 0; }
+[data-design="focus"] .card { border-radius: 16px; padding: 20px; }
+[data-design="focus"] #actions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); }
+[data-design="focus"] .topbar { background: #104943; }
+[data-design="console"] .content { padding: 12px; }
+[data-design="console"] .card { padding: 12px; margin-bottom: 10px; border-radius: 3px; box-shadow: none; }
+[data-design="console"] .nav-item { padding: 6px 10px; border-radius: 2px; }
+[data-design="console"] h1, [data-design="console"] h3 { font-family: ui-monospace, monospace; }
+[data-design="console"] .topbar { background: #342653; }
+@media (min-width: 801px) {
+  [data-design="focus"] .sidebar { left: auto; right: 0; border-left: 1px solid var(--border); }
+  [data-design="focus"] .main { margin: 0 232px 0 0; }
+  [data-design="focus"] .rail .main { margin-right: 64px; }
+  [data-design="console"] .metrics { gap: 8px; }
+  [data-design="console"] #entries { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(360px,100%),1fr)); gap: 8px; }
+}
+@media (max-width: 1100px) {
+  .chip, kbd { display: none; }
+}
+@media (max-width: 600px) {
+  .topbar .brand { display: none; }
+  .topbar button { padding: 6px; }
+  #design { width: 82px; }
+  #finder { font-size: 12px; min-width: 0; }
+}

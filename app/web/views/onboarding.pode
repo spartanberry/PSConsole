@@ -7,12 +7,17 @@ $(if(-not $data.exoReady){'<div class="alert warn"><b>Exchange Online not config
 <div class="card">
   <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
     <button onclick="runNow()">Run onboarding now</button>
-    <span id="runmsg" class="note"></span>
+    <span role="status" id="runmsg" class="note"></span>
     <span class="note" style="margin-left:auto">$(if($data.autoRun){'Auto-processing is <b>ON</b> (every 3 min).'}else{'Auto-processing is off - use Run now, or set <code>onboardingAutoRun</code> true in Config &rsaquo; Department mapping.'})</span>
   </div>
   <p class="note" style="margin:8px 0 0">An email is sent when a user finishes onboarding (or after it fails 3 times). Completed entries clear from this list automatically after 7 days.</p>
 
-  <table>
+  <div class="tools">
+    <label>Find in queue <input type="search" id="queueSearch" placeholder="Name, department or status"></label>
+    <span role="status" id="queueCount"></span>
+  </div>
+  <div class="record-scroll" tabindex="0" role="region" aria-label="Onboarding records">
+  <table id="queue">
   <tr><th>User</th><th>Dept / Title</th><th>Status</th><th>Added (Graph)</th><th>Auto (dynamic)</th><th>Needs manual / failed</th><th>License</th><th>Last run</th><th>Actions</th></tr>
   $(if(-not $data.queue -or @($data.queue).Count -eq 0){'<tr><td colspan="9" class="note">No onboarding records yet. They appear here after a user is created (once provisioning is enabled).</td></tr>'})
   $(foreach($r in @($data.queue)){
@@ -36,11 +41,23 @@ $(if(-not $data.exoReady){'<div class="alert warn"><b>Exchange Online not config
     "<td class=`"note`">$(ConvertTo-PSCEncoded "$($r.lastRun)")</td>" +
     "<td>$act</td></tr>"
   })
-  </table>
+  </table></div>
 </div>
 
 <script>
+const queueSearch = document.getElementById('queueSearch');
+queueSearch.oninput = () => {
+  const query = queueSearch.value.trim().toLowerCase();
+  let count = 0;
+  for (const row of document.querySelectorAll('#queue tr')) {
+    if (row.cells.length !== 9 || row.cells[0].tagName === 'TH') continue;
+    row.hidden = !Array.from(row.cells).some(cell => cell.textContent.toLowerCase().includes(query));
+    if (!row.hidden) count++;
+  }
+  document.getElementById('queueCount').textContent = count + ' matching records';
+};
 async function runNow(){
+  if (!confirm('Process the entire onboarding queue, including records hidden by search?')) return;
   const m=document.getElementById('runmsg');m.textContent='running...';
   try{
     const r=await fetch('/users/onboarding/run',{method:'POST'});const j=await r.json();

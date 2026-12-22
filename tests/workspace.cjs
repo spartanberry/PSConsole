@@ -34,6 +34,10 @@ const scripts = [
       requests.push(name);
       if (name.startsWith("/ui/"))
         return route.fulfill({ path: path.resolve("app/web" + name) });
+      if (name === "/admin/audit")
+        return route.fulfill({ json: { rows: [{ user: "O'Neil", action: "run" }, { user: "Demo", action: "view" }] } });
+      if (name === "/audit" || name === "/users/onboarding")
+        return route.fulfill({ path: path.join(dir, role + "-" + path.basename(name) + ".html") });
       if (name === "/catalog") return route.fulfill({ json: { scripts } });
       if (name === "/dashboard/widgets")
         return route.fulfill({ json: { html: "No alerts" } });
@@ -163,7 +167,55 @@ const scripts = [
     await p.click(".entry:first-child button");
     await go("/dashboard");
     await p.waitForSelector("#favorites a");
+    const fits = async () => assert(await p.evaluate(() =>
+      document.documentElement.scrollWidth <= innerWidth &&
+      document.querySelector(".topbar").scrollWidth <= innerWidth
+    ), p.url() + " overflow at " + p.viewportSize().width);
+    for (const design of ["classic", "focus", "console"]) {
+      await p.selectOption("#design", design);
+      for (const theme of ["light", "dark"]) {
+        if (theme === "dark") await p.click("#themeBtn");
+        await p.reload();
+        await p.waitForSelector("#favorites a");
+        assert.equal(await p.getAttribute("html", "data-theme"), theme);
+        assert.equal(await p.inputValue("#design"), design);
+        await p.focus("#design");
+        await p.keyboard.press("Tab");
+        assert(await p.locator("#themeBtn:focus-visible").count());
+        if (process.env.PSC_CONTRAST) {
+          await p.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+          const failures = await p.evaluate(async () => (await axe.run({
+            runOnly: ["color-contrast"]
+          })).violations.flatMap(v => v.nodes.map(n => n.target.join(" "))));
+          assert.deepEqual(failures, [], design + " " + theme + ": " + failures);
+        }
+        if (process.env.PSC_DESIGNS)
+          await p.screenshot({ path: "docs/images/workspace-" + design + "-" + theme + ".png" });
+        for (const width of [320, 375, 801, 1360]) {
+          await p.setViewportSize({ width, height: 800 });
+          await fits();
+        }
+      }
+    }
+    await p.selectOption("#design", "focus");
+    assert.equal(await p.getAttribute("html", "data-theme"), "dark");
+    await go("/audit");
+    await p.getByLabel("From", { exact: true }).fill("2026-01-01T00:00");
+    await p.getByText("Apply", { exact: true }).click();
+    await p.getByText(/filtered/).waitFor();
+    await p.setViewportSize({ width: 375, height: 750 });
+    await fits();
     role = "helpdesk";
+    await go("/users/onboarding");
+    assert.equal(await p.inputValue("#design"), "classic");
+    assert.equal(await p.getAttribute("html", "data-theme"), "light");
+    await p.fill("#queueSearch", "taylor");
+    await p.getByText("1 matching records").waitFor();
+    await fits();
+    p.once("dialog", dialog => dialog.dismiss());
+    await p.getByText("Run onboarding now").click();
+    assert(!requests.includes("/users/onboarding/run"));
+    await p.setViewportSize({ width: 1360, height: 800 });
     await go("/");
     await p.waitForSelector(".entry");
     assert.equal(await p.locator("#upload").count(), 0);
@@ -176,7 +228,7 @@ const scripts = [
     );
     await p.click("#menuToggle");
     await p.waitForSelector("#side");
-    assert(await p.getByRole("button", { name: "Toggle theme" }).count());
+    assert(await p.getByRole("button", { name: "Switch to Light mode" }).count());
     assert(await p.locator(".main").evaluate(node => node.inert));
     await p.keyboard.press("Escape");
     assert(!(await p.locator(".main").evaluate(node => node.inert)));
