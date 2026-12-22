@@ -1,6 +1,7 @@
 """Build a self-contained MSI from a clean, tracked commit using wixl."""
 from pathlib import Path
 from dialogs import add_dialogs
+from verify import verify
 from subprocess import check_output, run
 from tempfile import TemporaryDirectory
 import hashlib
@@ -22,6 +23,8 @@ def add(parent, tag, **attrs):
     return ET.SubElement(parent, tag, **attrs)
 
 def build(tmp):
+    if output('git','status','--porcelain','--untracked-files=no'):
+        raise ValueError('Build from a clean commit')
     version = (root/'VERSION').read_text().strip()
     assert re.fullmatch(r'\d+\.\d+\.\d+', version)
     paths = output('git','ls-files','--','app','modules/Pode','graph-setup','unifi-setup',
@@ -92,6 +95,7 @@ def build(tmp):
     run(['wixl','-a','x64','-o','package.msi','package.wxs'],cwd=tmp,check=True)
     add_dialogs(tmp)
     msi = tmp/'package.msi'
+    verify(msi)
     extracted = tmp/'verify'
     run(['msiextract','-C',extracted,msi],check=True,stdout=-1)
     base = next(extracted.rglob(exe)).parent

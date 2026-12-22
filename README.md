@@ -5,7 +5,13 @@ It runs curated PowerShell scripts behind a web UI with role-based access, and i
 user **provisioning**, **decommissioning**, and cloud **onboarding** workflows. Runs as a Windows service
 on Windows PowerShell 5.1.
 
-## Getting started
+## Windows Installer preview
+
+For a disposable Windows lab, use the [MSI build and installation guide](installer/README.md).
+Double-click the package, then open **PSConsole Configuration** from Start.
+No console commands are required for interactive setup. Native Windows validation is pending.
+
+## Getting started from source
 
 1. **Unzip / clone** the release onto the server that will host it.
 2. **Run the first-run setup** from the install root (creates your admin login and base config):
