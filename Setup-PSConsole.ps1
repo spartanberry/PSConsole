@@ -33,6 +33,7 @@
 param(
     [string]$DataDir = (Join-Path $PSScriptRoot 'data'),
     [switch]$Force,
+    [switch]$Graphical,
     [switch]$AddOnsOnly,
     [switch]$Preflight
 )
@@ -146,11 +147,19 @@ if (-not (Test-Path -LiteralPath $DataDir)) { New-Item -ItemType Directory -Path
 
 $DataDir = (Get-Item -LiteralPath $DataDir).FullName
 if ($AddOnsOnly) {
-    & (Join-Path $PSScriptRoot 'Setup-AddOns.ps1') -DataDir $DataDir
+    & (Join-Path $PSScriptRoot 'Setup-AddOns.ps1') -DataDir $DataDir -Graphical:$Graphical
     return
 }
 
 # 1) Local admin account ------------------------------------------------------------------------
+if (!$Graphical -or !(Test-Path -LiteralPath (Join-Path $DataDir 'users.json'))) {
+if ($Graphical) {
+    Show-SetupFields 'Local administrator' 'Create a local sign-in for PSConsole. Use at least eight characters. Directory sign-in is optional.' ([ordered]@{
+        'Admin username [admin]' = @('Username','required','admin')
+        'Password' = @('Password','secret','')
+        'Confirm password' = @('Confirm password','secret','')
+    })
+}
 Head "1. Local admin account"
 Write-Host "  A built-in login so you can reach the app before AD auth is configured."
 $adminUser = Ask 'Admin username' 'admin'
@@ -158,7 +167,7 @@ $pw = $null
 while ($true) {
     $p1 = Read-Plain 'Password'
     $p2 = Read-Plain 'Confirm password'
-    if ($p1 -ne $p2)      { Warn '  passwords do not match - try again'; continue }
+    if ($p1 -cne $p2)      { Warn '  passwords do not match - try again'; continue }
     if ($p1.Length -lt 8) { Warn '  use at least 8 characters - try again'; continue }
     $pw = $p1; break
 }
@@ -168,17 +177,32 @@ $pw = $null; $p1 = $null; $p2 = $null
 $usersJson = "[`r`n" + ($userObj | ConvertTo-Json -Depth 8) + "`r`n]"
 Save-File (Join-Path $DataDir 'users.json') $usersJson | Out-Null
 
+}
+if (!$Graphical -or !(Test-Path -LiteralPath (Join-Path $DataDir 'config.json'))) {
 # 2) Directory (AD/LDAP) auth + role groups -----------------------------------------------------
 Head "2. Directory login and roles"
 Write-Host "  Optional now - you can leave AD off and configure it later in the app under Config."
 $ldapEnabled = AskBool 'Enable AD/LDAP login now?' $false
+if ($Graphical -and $ldapEnabled) {
+    Show-SetupFields 'Directory sign-in' 'Use a directory server DNS name. Separate group names with commas. Administrators have full access.' ([ordered]@{
+        'AD domain FQDN (LDAP server), e.g. example.org [example.org]' = @('Directory domain','required','')
+        'LDAP port [636]' = @('LDAP port','port','636')
+        'Use LDAPS (SSL)? (Y/n)' = @('Use LDAPS','check','y')
+        'Admin AD group name(s), comma-separated [PSConsole-Admin]' = @('Administrator groups','required','PSConsole-Admin')
+        'HelpDesk AD group name(s), comma-separated' = @('Helpdesk groups (optional)','text','')
+    })
+}
+if (!$Graphical -or $ldapEnabled) {
 $ldapServer  = Ask 'AD domain FQDN (LDAP server), e.g. example.org' 'example.org'
 $ldapPort    = [int](Ask 'LDAP port' '636')
 $ldapSsl     = AskBool 'Use LDAPS (SSL)?' $true
 Write-Host "  Roles map to AD groups (by group name/CN). Admin = full access; HelpDesk = run + decommission."
 $adminGroups = AskList 'Admin AD group name(s), comma-separated' 'PSConsole-Admin'
 $hdGroups    = AskList 'HelpDesk AD group name(s), comma-separated' ''
-$certThumb   = Ask 'TLS cert thumbprint (blank = set later with Set-TlsCertificate.ps1)' ''
+} else {
+    $ldapServer = ''; $ldapPort = 636; $ldapSsl = $true; $adminGroups = @(); $hdGroups = @()
+}
+$certThumb = if ($Graphical) { '' } else { Ask 'TLS cert thumbprint (blank = set later with Set-TlsCertificate.ps1)' '' }
 $config = [ordered]@{
     ldapEnabled    = $ldapEnabled
     ldapServer     = $ldapServer
@@ -191,12 +215,26 @@ $config = [ordered]@{
 }
 Save-File (Join-Path $DataDir 'config.json') ($config | ConvertTo-Json -Depth 8) | Out-Null
 
+}
+if (!$Graphical -or !(Test-Path -LiteralPath (Join-Path $DataDir 'provision.json'))) {
 # 3) User provisioning basics -------------------------------------------------------------------
 Head "3. User provisioning basics"
 Write-Host "  Left OFF until you've set up AD create-delegation and your department map (do that in the"
 Write-Host "  app under Config > Department mapping). This just seeds the domain-wide values."
+if ($Graphical) {
+    $upn = ''; $disabledOu = ''
+    if ($ldapEnabled) {
+        Show-SetupFields 'Provisioning defaults' 'Optional. Leave blank to configure later. Provisioning stays disabled until enabled in PSConsole.' ([ordered]@{
+            'UPN suffix' = @('UPN / email suffix','text',$ldapServer)
+            'Disabled OU' = @('Disabled accounts OU','text','')
+        })
+        $upn = Read-Host 'UPN suffix'
+        $disabledOu = Read-Host 'Disabled OU'
+    }
+} else {
 $upn        = Ask 'UPN / email suffix for new users, e.g. example.com' 'example.com'
 $disabledOu = Ask 'Disabled Accounts OU (full DN)' 'OU=Disabled Accounts,DC=example,DC=org'
+}
 $prov = [ordered]@{
     enabled                 = $false
     upnSuffix               = $upn
@@ -213,9 +251,14 @@ $prov = [ordered]@{
 }
 Save-File (Join-Path $DataDir 'provision.json') ($prov | ConvertTo-Json -Depth 8) | Out-Null
 
+}
+if ($Graphical) {
+    Write-Host 'Core setup complete. Choose optional integrations from the home screen. Configure HTTPS before sign-in. Provisioning remains off on new installs.'
+    return
+}
 Head '4. Optional integrations'
 if (AskBool 'Choose add-ons now?' $false) {
-    & (Join-Path $PSScriptRoot 'Setup-AddOns.ps1') -DataDir $DataDir
+    & (Join-Path $PSScriptRoot 'Setup-AddOns.ps1') -DataDir $DataDir -Graphical:$Graphical
 }
 Head 'Next steps'
 Info 'Run Setup-PSConsole.ps1 -AddOnsOnly to add integrations later.'

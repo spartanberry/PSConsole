@@ -54,3 +54,29 @@ payload before signing. Increase the three-part VERSION for each new MSI release
   intentional recovery. Restore the snapshot for rollback. For a same-machine
   rebuild, reinstall the previous MSI and restore the matching protected data.
   Re-enter machine-bound secrets on a replacement host.
+
+## Grouped setup and Azure help
+
+For local-only setup, open **Configure administrator and directory**, enter the
+username and password twice on one form, then answer **No** to directory login.
+Skip optional integrations and go straight to HTTPS. Existing core files are
+kept. To change an existing directory configuration, use Config in PSConsole.
+
+**Choose optional integrations** opens a checklist. Select the services you
+use and choose **Review** to see dependencies before saving. Identity details
+and consent appear together for each Graph registration. Each app still needs
+its own client ID. Secret fields are masked. If you cancel, existing files and
+completed steps remain. Reopen the same section to resume.
+
+Open **Azure setup guide** from the main window or a form. The guide is bundled
+in the configuration application and works offline. The **This step** tab
+shows the current form's guidance, including the permissions for the selected
+Graph registration. Close the guide to return to the unchanged form.
+The guide does not create apps, grant consent or test tenant access.
+
+Microsoft references for administrators include
+[app registration](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app),
+[credentials](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials),
+[Graph permissions](https://learn.microsoft.com/en-us/graph/permissions-reference),
+[SharePoint selected permissions](https://learn.microsoft.com/en-us/graph/permissions-selected-overview)
+and [Exchange app-only authentication](https://learn.microsoft.com/en-us/powershell/exchange/app-only-auth-powershell-v2).

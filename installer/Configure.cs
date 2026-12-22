@@ -7,7 +7,7 @@ using System.Security;
 using System.Windows.Forms;
 using System.Text;
 
-public static class Wizard {
+public static partial class Wizard {
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly StringBuilder Notes = new StringBuilder();
     static Form owner;
@@ -16,7 +16,7 @@ public static class Wizard {
     [STAThread]
     public static void Main() {
         Application.EnableVisualStyles();
-        using (owner = new Form { Text="PSConsole configuration", ClientSize=new Size(620,415),
+        using (owner = new Form { Text="PSConsole configuration", ClientSize=new Size(620,462),
             StartPosition=FormStartPosition.CenterScreen, Font=new Font("Segoe UI",10), MaximizeBox=false,
             FormBorderStyle=FormBorderStyle.FixedDialog }) {
             owner.Controls.Add(new Label { Text="Set up PSConsole", Font=new Font("Segoe UI",19),
@@ -33,6 +33,7 @@ public static class Wizard {
             }
             owner.Controls.Add(new Label {Left=28, Top=330, Width=560, Height=78,
                 Text="Use this tool again from Start > PSConsole Configuration. Existing settings are retained. For a new installation, complete steps 1 and 3 before checking sign-in."});
+            owner.Controls.Add(GuideButton(owner,26,403));
             Application.Run(owner);
         }
     }
@@ -71,6 +72,14 @@ public static class Wizard {
 
     public static void Note(string text) { Notes.AppendLine(text); }
     public static object Ask(string caption,bool secret) {
+        if(!secret && (caption.EndsWith("[y/N]") || caption.EndsWith("(y/N)") || caption.EndsWith("(Y/n)"))) {
+            string message = Notes.ToString()+"\n"+caption.Substring(0,caption.Length-5).Trim();
+            Notes.Clear();
+            var choice = MessageBox.Show(owner,message,"PSConsole setup",MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Question,MessageBoxDefaultButton.Button2);
+            if(choice==DialogResult.Cancel){cancelled=true;throw new OperationCanceledException();}
+            return choice==DialogResult.Yes?"y":"n";
+        }
         using(var page=new Form { Text="PSConsole setup", ClientSize=new Size(650,500),
             StartPosition=FormStartPosition.CenterParent, Font=owner.Font,
             FormBorderStyle=FormBorderStyle.FixedDialog, MaximizeBox=false, MinimizeBox=false }) {
@@ -81,6 +90,7 @@ public static class Wizard {
             var next=new Button { Left=510,Top=435,Width=120,Height=38,Text="Continue",DialogResult=DialogResult.OK };
             var cancel=new Button { Left=375,Top=435,Width=120,Height=38,Text="Cancel",DialogResult=DialogResult.Cancel };
             page.Controls.AddRange(new Control[]{help,new Label{Left=20,Top=316,Width=610,Height=55,Text=caption},field,next,cancel});
+            page.Controls.Add(GuideButton(page,20,435,help.Text));
             page.AcceptButton=next;
             page.CancelButton=cancel;
             page.ActiveControl=field;

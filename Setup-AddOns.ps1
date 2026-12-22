@@ -1,6 +1,6 @@
 # Called by Setup-PSConsole.ps1 after preflight. Helpers own all masked secret prompts.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$DataDir)
+param([Parameter(Mandatory)][string]$DataDir,[switch]$Graphical)
 $ErrorActionPreference = 'Stop'
 
 function RequiredText($Label, $Pattern = '.+') {
@@ -26,6 +26,7 @@ function Invoke-SetupHelper($RelativePath, [hashtable]$Options) {
     & $helper @Options -OutFile $stage 6>$null
 }
 
+$InventoryColumns = 'title','owner','dateIssued','deploymentStatus','computerStatus','intuneStatus','serial','model','comment','warranty','purchaseDate','brand','os','purchasePrice','physicalStatus'
 $menu = [ordered]@{
     graph='Entra reports and dashboard'
     onboarding='Cloud onboarding (groups and licenses)'
@@ -43,8 +44,10 @@ $menu = [ordered]@{
     unifi='UniFi Network and optional Protect'
 }
 $names = @($menu.Keys)
+if ($Graphical) { $choice = Select-SetupFeatures $menu } else {
 for ($i=0; $i -lt $names.Count; $i++) { Write-Host ("{0,2}. {1}" -f ($i+1),$menu[$names[$i]]) }
 $choice = Read-Host 'Choose numbers separated by commas, or Enter for none'
+}
 if ([string]::IsNullOrWhiteSpace($choice)) { return }
 $selected = foreach ($item in $choice.Split(',')) {
     if ($item.Trim() -notmatch '^[1-9][0-9]?$' -or [int]$item -gt $names.Count) { throw 'Invalid selection. Rerun -AddOnsOnly.' }
@@ -122,6 +125,12 @@ foreach ($key in $plan) {
         if ($permissions -contains 'Sites.Selected') {
             Write-Host 'Also grant this app write access only to the required SharePoint site(s). See Admin Guide 8d.'
         }
+        if ($Graphical) {
+            $details = if ($permissions) { 'Microsoft Graph: ' + (($permissions | Sort-Object -Unique) -join ', ') } else { '' }
+            if ($key -eq 'graph' -and $selected -contains 'defender') { $details += ' WindowsDefenderATP: Machine.Read.All, Alert.Read.All.' }
+            if ($permissions -contains 'Sites.Selected') { $details += ' Grant write access on the selected sites separately.' }
+            Show-IntegrationFields $key $knownTenant $details $exists
+        }
         if (!(Confirm-Step 'Are the required grants in place?')) { throw 'Finish grants and rerun -AddOnsOnly.' }
     }
     if ($exists) {
@@ -129,6 +138,7 @@ foreach ($key in $plan) {
         continue
     }
     if (Test-Path -LiteralPath $dest) { throw "Resolve the path conflict for $key.config.json." }
+    if ($Graphical -and $key -notin 'graph','graph-write') { Show-IntegrationFields $key $knownTenant '' $false }
     $stage = Join-Path $DataDir ([guid]::NewGuid().ToString() + '.tmp')
     try {
         switch ($key) {
@@ -163,7 +173,7 @@ foreach ($key in $plan) {
                 $site = RequiredText 'Site ID'
                 $list = Read-Identifier 'List ID'
                 $fields = @{}
-                foreach ($column in 'title','owner','dateIssued','deploymentStatus','computerStatus','intuneStatus','serial','model','comment','warranty','purchaseDate','brand','os','purchasePrice','physicalStatus') {
+                foreach ($column in $InventoryColumns) {
                     $fields[$column] = RequiredText "Internal name for $column"
                 }
                 @{enabled=$true;siteId=$site;listId=$list;fields=$fields} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $stage -Encoding UTF8
