@@ -51,6 +51,9 @@ if ($masked -isnot [securestring]) { throw 'Expected masked input' }
     $null = Run-Wizard @('2','n','y','y','y',$tenant,$client) 'Use separate*'
     $log = Run-Wizard @('2','y','y','y','y',$tenant,[guid]::NewGuid().ToString())
     if (!$log.Contains('DeviceManagementManagedDevices.ReadWrite.All')) { throw 'Missing existing Intune guidance' }
+    Remove-Item -LiteralPath "$dir/intune.config.json"
+    $log = Run-Wizard @('2,4','y','y','y','y')
+    if (!$log.Contains('DeviceManagementManagedDevices.ReadWrite.All')) { throw 'Missing new Intune guidance' }
     $log = Run-Wizard @('2,4','n','y','y','y')
     if ($log.Contains('DeviceManagementManagedDevices.ReadWrite.All')) { throw 'Unexpected Intune write grant' }
     $columns = 'title','owner','dateIssued','deploymentStatus','computerStatus','intuneStatus','serial','model','comment','warranty','purchaseDate','brand','os','purchasePrice','physicalStatus'
