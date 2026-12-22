@@ -34,6 +34,11 @@ def verify(msi):
     require(any(r['Name']=='PSConsole Configuration' for r in rows('Shortcut')), 'Missing launcher')
     require(len(rows('Upgrade')) == 2, 'Expected upgrade and downgrade detection')
     require(ui['UserExit']==-2 and ui['FatalError']==-3 and props['ErrorDialog']=='ErrorDlg', 'Error UI missing')
+    responses = sorted((r['Control_'], r['Argument']) for r in rows('ControlEvent')
+                       if r['Dialog_'] == 'ErrorDlg' and r['Event'] == 'EndDialog')
+    require(responses == [('A','ErrorAbort'), ('C','ErrorCancel'), ('I','ErrorIgnore'),
+                          ('N','ErrorNo'), ('O','ErrorOk'), ('R','ErrorRetry'), ('Y','ErrorYes')],
+            'Incorrect MSI error dialog responses')
     seq = {r['Action']:r for r in rows('InstallExecuteSequence')}
     require(int(seq['InstallInitialize']['Sequence']) < int(seq['RemoveExistingProducts']['Sequence'])
             and 'NOT UPGRADINGPRODUCTCODE' in seq['DeleteServices']['Condition']

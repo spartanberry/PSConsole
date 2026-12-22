@@ -42,8 +42,9 @@ def add_dialogs(tmp):
     dialogs.append(('ErrorDlg',50,50,365,165,65539,'PSConsole Setup','ErrorText','',''))
     controls.append(('ErrorDlg','ErrorText','Text',12,10,340,105,3,'','','',''))
     for label in ('Yes','No','Abort','Retry','Ignore','OK','Cancel'):
-        controls.append(('ErrorDlg',label,'PushButton',0,125,65,20,3,'',label,'',''))
-        events.append(('ErrorDlg',label,'EndDialog',label,'1',1))
+        control = label[0]
+        controls.append(('ErrorDlg',control,'PushButton',150,125,65,20,3,'',label,'',''))
+        events.append(('ErrorDlg',control,'EndDialog','Error'+label.capitalize(),'1',1))
     table('Error','Error Message','i2 L0','Error',[
         (1709,'[2]'),(1920,'Service [2] could not start. Check the service identity and Windows Application log.'),
         (1923,'Service [2] could not be installed. Check service registration and administrator privileges.')])
