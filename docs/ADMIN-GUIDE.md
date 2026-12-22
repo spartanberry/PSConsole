@@ -273,7 +273,7 @@ resources, assign roles, grant consent, restart services or test remote connecti
 | Selection | Dependencies and follow-up |
 | --- | --- |
 | Entra reports, Intune, Defender, XDR | Share the read registration. XDR has no independent switch. Configure all desired permissions on that app. |
-| Cloud onboarding, Exchange | Onboarding needs read and write apps. Exchange adds certificate authentication. Provisioning remains off until enabled separately. |
+| Cloud onboarding, Exchange | Onboarding needs read and write apps. Exchange adds certificate authentication. Provisioning remains off until enabled separately. To assign devices during onboarding, grant DeviceManagementManagedDevices.ReadWrite.All to the write app. Otherwise leave the device blank. |
 | Inventory, Veeam tracking | Complete the site-specific grant in section 8d and prepare the lists. Inventory asks for internal column names. Only request device write permission if reassigning devices. |
 | Veeam, Hyper-V | VB365 shares the Veeam connection. Arrange read access separately. Hyper-V migration remains disabled. |
 | SMTP, Teams | Use STARTTLS for authenticated SMTP. The Teams webhook prompt is masked and no test card is sent. |
@@ -512,7 +512,8 @@ Setup (one-time):
      "fields": { "title": "Title", "owner": "field_2", "dateIssued": "field_16",
        "deploymentStatus": "DeploymentStatus", "computerStatus": "Computer_x0020_Status",
        "intuneStatus": "Intune_x0020_Migration_x0020_Sta", "serial": "field_12", "model": "field_4",
-       "comment": "field_17", "warranty": "field_14", "purchaseDate": "field_15" } }
+       "comment": "field_17", "warranty": "field_14", "purchaseDate": "field_15",
+       "brand": "Brand", "os": "OS", "purchasePrice": "PurchasePrice", "physicalStatus": "PhysicalStatus" } }
    ```
    `Restart-Service PSConsole`, then **Inventory** appears in the sidebar for admins.
 

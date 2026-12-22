@@ -48,8 +48,17 @@ if ($masked -isnot [securestring]) { throw 'Expected masked input' }
     }
     if ($log.Contains('User.ReadWrite.All') -or @(Get-ChildItem $dir).Count -ne 3) { throw 'Unexpected dependency' }
     $before = (Get-FileHash "$dir/graph.config.json").Hash
-    $null = Run-Wizard @('2','y','y','y',$tenant,$client) 'Use separate*'
-    $null = Run-Wizard @('2','y','y','y',$tenant,[guid]::NewGuid().ToString())
+    $null = Run-Wizard @('2','n','y','y','y',$tenant,$client) 'Use separate*'
+    $log = Run-Wizard @('2','y','y','y','y',$tenant,[guid]::NewGuid().ToString())
+    if (!$log.Contains('DeviceManagementManagedDevices.ReadWrite.All')) { throw 'Missing existing Intune guidance' }
+    $log = Run-Wizard @('2,4','n','y','y','y')
+    if ($log.Contains('DeviceManagementManagedDevices.ReadWrite.All')) { throw 'Unexpected Intune write grant' }
+    $columns = 'title','owner','dateIssued','deploymentStatus','computerStatus','intuneStatus','serial','model','comment','warranty','purchaseDate','brand','os','purchasePrice','physicalStatus'
+    $null = Run-Wizard (@('7','n','y','y','y','synthetic-site',[guid]::NewGuid().ToString()) + $columns)
+    $inventory = Get-Content "$dir/inventory.config.json" -Raw | ConvertFrom-Json
+    foreach ($column in $columns) {
+        if ($inventory.fields.$column -ne $column) { throw "Missing mapping for $column" }
+    }
     if ((Get-FileHash "$dir/graph.config.json").Hash -ne $before) { throw 'Read app replaced' }
     $null = Run-Wizard @('10,11','y','host1, host2','','relay.example.org','25','from@example.org','to@example.org','n')
     $hyper = Get-Content "$dir/hyperv.config.json" -Raw | ConvertFrom-Json

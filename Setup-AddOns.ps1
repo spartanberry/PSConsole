@@ -62,7 +62,15 @@ if ($selected -contains 'onboarding') {
 }
 if ($selected -contains 'inventory') {
     $read += 'User.Read.All','DeviceManagementManagedDevices.Read.All'
-    Write-Host 'Inventory browsing uses the SharePoint list. Intune primary-user changes during computer swaps require an additional write grant.'
+}
+$intunePath = Join-Path $DataDir 'intune.config.json'
+$usesIntune = $selected -contains 'intune'
+if (!$usesIntune -and $selected -contains 'onboarding' -and (Test-Path -LiteralPath $intunePath -PathType Leaf)) {
+    try { $usesIntune = [bool](Get-Content -LiteralPath $intunePath -Raw | ConvertFrom-Json).enabled }
+    catch { throw 'Repair intune.config.json before adding onboarding.' }
+}
+if ($selected -contains 'inventory' -or ($selected -contains 'onboarding' -and $usesIntune)) {
+    Write-Host 'Assigning an Intune primary user during onboarding or computer swaps requires an additional write grant. If skipped, leave the onboarding device blank.'
     if (Confirm-Step 'Include device reassignment permission guidance?') { $write += 'DeviceManagementManagedDevices.ReadWrite.All' }
 }
 if ($selected -contains 'intune') {
@@ -155,7 +163,7 @@ foreach ($key in $plan) {
                 $site = RequiredText 'Site ID'
                 $list = Read-Identifier 'List ID'
                 $fields = @{}
-                foreach ($column in 'title','owner','dateIssued','deploymentStatus','computerStatus','intuneStatus','serial','model','comment','warranty','purchaseDate') {
+                foreach ($column in 'title','owner','dateIssued','deploymentStatus','computerStatus','intuneStatus','serial','model','comment','warranty','purchaseDate','brand','os','purchasePrice','physicalStatus') {
                     $fields[$column] = RequiredText "Internal name for $column"
                 }
                 @{enabled=$true;siteId=$site;listId=$list;fields=$fields} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $stage -Encoding UTF8
