@@ -20,7 +20,7 @@ function Invoke-Check([bool]$ExpectFailure, [bool]$CheckOnly = $true) {
     return $output
 }
 try {
-    foreach ($file in 'app/Start-PSConsole.ps1','app/lib/PSConsoleLib.psm1',
+    foreach ($file in 'Setup-AddOns.ps1','app/Start-PSConsole.ps1','app/lib/PSConsoleLib.psm1',
         'modules/Pode/Pode.psd1','modules/Pode/Pode.psm1','modules/Pode/Pode.Internal.psm1',
         'graph-setup/Set-TlsCertificate.ps1') {
         New-Item -Path (Join-Path $root $file) -ItemType File -Force | Out-Null

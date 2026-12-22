@@ -14,16 +14,16 @@ on Windows PowerShell 5.1.
    .\Setup-PSConsole.ps1
    ```
    Run the second command only after the read-only check passes. Setup prompts for a local admin account, your AD/LDAP auth + role groups, and the user-provisioning
-   basics, then lists the remaining guided helpers.
+   basics, then offers an optional add-on menu. Press Enter to skip cloud setup.
 3. **Install a TLS certificate** and point the site at it:
    ```powershell
    .\graph-setup\Set-TlsCertificate.ps1 -PfxPath C:\path\to\cert.pfx -Hostname psconsole.example.org
    ```
 4. **Register the Windows service** (`service\PSConsole.xml` via WinSW) or run `app\Start-PSConsole.ps1`,
    then browse to `https://<your-host>` and sign in with the admin account from step 2.
-5. **Optional cloud features** (dashboards, onboarding, email) — configure the app registrations with the
-   helpers in `graph-setup\`: `Set-GraphCredential.ps1` (read), `Set-GraphWriteCredential.ps1` (write),
-   `Set-ExoConfig.ps1` (Exchange Online), `Set-SmtpConfig.ps1` (notifications).
+5. **Add integrations now or later** with `.\Setup-PSConsole.ps1 -AddOnsOnly`. Select numbers
+   separated by commas. The [wizard guide](docs/ADMIN-GUIDE.md#optional-add-on-wizard)
+   explains Entra app registrations, consent and masked credential entry.
 6. **Finish provisioning setup** in the app under **Config > Department mapping**, then turn provisioning on.
 
 

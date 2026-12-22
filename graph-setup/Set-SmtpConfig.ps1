@@ -24,12 +24,12 @@ param(
     [string[]]$CreateTo,                          # recipients for "user created" (falls back to -To)
     [string[]]$DecommissionTo,                    # recipients for "user decommissioned" (falls back to -To)
     [string]$Username,
-    [switch]$Disabled           # write the config but leave notifications off
+    [switch]$Disabled,
+    [string]$OutFile
 )
 $ErrorActionPreference = 'Stop'
-$dataDir = Join-Path $PSScriptRoot '..\data'
-if (-not (Test-Path $dataDir)) { throw "Data dir not found: $dataDir" }
-$path = Join-Path $dataDir 'smtp.config.json'
+$path = if ($OutFile) { $OutFile } else { Join-Path $PSScriptRoot '..\data\smtp.config.json' }
+if (-not (Test-Path -LiteralPath (Split-Path -Parent $path) -PathType Container)) { throw 'Data directory missing.' }
 
 $secret = ''
 if ($Username) {

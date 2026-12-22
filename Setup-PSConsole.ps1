@@ -3,18 +3,22 @@
     First-run setup for a new PSConsole install. Fills in the pieces that don't ship in the package:
     the local admin login, directory (LDAP/AD) auth + role groups, and the user-provisioning basics.
 
-    Run this ONCE on the server, from the folder this script lives in, after unzipping PSConsole.
+    Run this on the server, from the folder this script lives in, after unzipping PSConsole.
     It writes data\users.json, data\config.json and data\provision.json (backing up any that exist).
     It does NOT touch the certificate, cloud apps, or the Windows service - those have their own
-    guided helpers, listed at the end.
+    guided helpers. Optional integrations can be configured now or with -AddOnsOnly.
 
 .DESCRIPTION
-    Nothing here is secret at rest except the admin password, which is stored only as a PBKDF2 hash
+    The local admin password is stored only as a PBKDF2 hash
     (never in plain text) - the same scheme the app uses. Directory passwords are never stored; AD
-    login validates against your domain controller at sign-in time.
+    login validates against your domain controller at sign-in time. Optional add-on helpers use
+    machine-bound DPAPI for stored secrets. Restrict the data directory before adding credentials.
 
 .PARAMETER DataDir
     Where to write the config. Default: the data\ folder next to this script.
+
+.PARAMETER AddOnsOnly
+    Configure optional integrations without running the core wizard.
 
 .PARAMETER Preflight
     Check configuration prerequisites without prompting or writing files.
@@ -29,6 +33,7 @@
 param(
     [string]$DataDir = (Join-Path $PSScriptRoot 'data'),
     [switch]$Force,
+    [switch]$AddOnsOnly,
     [switch]$Preflight
 )
 $ErrorActionPreference = 'Stop'
@@ -91,7 +96,7 @@ function Test-SetupPrerequisites {
     if (-not $WindowsPowerShell51) {
         'Run Setup-PSConsole.ps1 with Windows PowerShell 5.1 (powershell.exe) on Windows Server.'
     }
-    foreach ($file in 'app/Start-PSConsole.ps1','app/lib/PSConsoleLib.psm1',
+    foreach ($file in 'Setup-AddOns.ps1','app/Start-PSConsole.ps1','app/lib/PSConsoleLib.psm1',
         'modules/Pode/Pode.psd1','modules/Pode/Pode.psm1','modules/Pode/Pode.Internal.psm1','graph-setup/Set-TlsCertificate.ps1') {
         if (-not (Test-Path -LiteralPath (Join-Path $Root $file) -PathType Leaf)) {
             "Missing $file. Extract the complete PSConsole release and retry."
@@ -138,6 +143,12 @@ if ($Preflight) { return }
 Info "`nPSConsole first-run setup"
 Info "Config folder: $DataDir"
 if (-not (Test-Path -LiteralPath $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null; Ok "created $DataDir" }
+
+$DataDir = (Get-Item -LiteralPath $DataDir).FullName
+if ($AddOnsOnly) {
+    & (Join-Path $PSScriptRoot 'Setup-AddOns.ps1') -DataDir $DataDir
+    return
+}
 
 # 1) Local admin account ------------------------------------------------------------------------
 Head "1. Local admin account"
@@ -202,17 +213,13 @@ $prov = [ordered]@{
 }
 Save-File (Join-Path $DataDir 'provision.json') ($prov | ConvertTo-Json -Depth 8) | Out-Null
 
-# --- done + what's next ------------------------------------------------------------------------
-Head "Setup complete"
-Ok "  Local admin '$adminUser' created; core config written."
-Write-Host ""
-Info "Next steps (each has its own guided helper):"
-Write-Host "  * TLS certificate .......... graph-setup\Set-TlsCertificate.ps1   (HTTPS cert + service restart)"
-Write-Host "  * Email notifications ...... graph-setup\Set-SmtpConfig.ps1        (create/decommission emails)"
-Write-Host "  * Cloud read (Entra) ....... graph-setup\Set-GraphCredential.ps1   (dashboards / Entra scripts)"
-Write-Host "  * Cloud write (onboarding) . graph-setup\Set-GraphWriteCredential.ps1"
-Write-Host "  * Exchange Online .......... graph-setup\Set-ExoConfig.ps1         (mail-enabled groups)"
-Write-Host "  * Register the Windows service (WinSW) and grant it 'Log on as a service' + private-key read."
-Write-Host "  * Finish department mapping in the app: Config > Department mapping, then flip provisioning on."
-Write-Host ""
-Info "Start it: register/start the PSConsole service (or run app\Start-PSConsole.ps1), browse https://<host>, sign in as '$adminUser'."
+Head '4. Optional integrations'
+if (AskBool 'Choose add-ons now?' $false) {
+    & (Join-Path $PSScriptRoot 'Setup-AddOns.ps1') -DataDir $DataDir
+}
+Head 'Next steps'
+Info 'Run Setup-PSConsole.ps1 -AddOnsOnly to add integrations later.'
+Info 'Configure HTTPS using graph-setup/Set-TlsCertificate.ps1. Verify the service XML path and certificate.'
+Info 'Register WinSW with a read-only account, service logon rights and certificate key access.'
+Info 'Start PSConsole, open https://<host> and sign in with the configured local admin.'
+Info 'For provisioning, finish Config > Department mapping before enabling it.'

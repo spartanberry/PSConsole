@@ -248,6 +248,37 @@ Set them up with the helpers in `graph-setup\` (run **on PSCONSOLE01**):
 
 ---
 
+### Optional add-on wizard
+
+Run `.\Setup-PSConsole.ps1 -AddOnsOnly` on the destination server in Windows PowerShell 5.1.
+The first-run wizard offers the same menu after core setup. Choose comma-separated numbers,
+review the dependencies and confirm. Press Enter to skip everything. The wizard enables bundled
+features by writing configuration. It does not install third-party products, provision tenant
+resources, assign roles, grant consent, restart services or test remote connectivity.
+
+1. Restrict the data folder to administrators and the service identity before entering secrets.
+   Machine-scoped DPAPI depends on local file access controls. Use the default data directory
+   for the bundled service. A custom DataDir only changes where setup writes files.
+2. In [Microsoft Entra](https://entra.microsoft.com), [register](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
+   separate single-tenant applications as prompted. Choose application permissions for the
+   selected features and have an authorized administrator grant consent. For existing apps,
+   review the additional grants in the portal. The wizard cannot verify consent.
+3. Enter the tenant and client IDs, then paste the [secret value](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials)
+   only at the masked helper prompt. Track expiry outside PSConsole. For [Exchange Online](https://learn.microsoft.com/en-us/powershell/exchange/app-only-auth-powershell-v2),
+   upload the public certificate and configure the service's private key access and Exchange roles.
+4. Verify the resulting features after restarting the service. Existing configuration files,
+   even disabled ones, are preserved. After interruption rerun the same selection. Use the
+   individual helpers for intentional changes or credential rotation.
+
+| Selection | Dependencies and follow-up |
+| --- | --- |
+| Entra reports, Intune, Defender, XDR | Share the read registration. XDR has no independent switch. Configure all desired permissions on that app. |
+| Cloud onboarding, Exchange | Onboarding needs read and write apps. Exchange adds certificate authentication. Provisioning remains off until enabled separately. |
+| Inventory, Veeam tracking | Complete the site-specific grant in section 8d and prepare the lists. Inventory asks for internal column names. Only request device write permission if reassigning devices. |
+| Veeam, Hyper-V | VB365 shares the Veeam connection. Arrange read access separately. Hyper-V migration remains disabled. |
+| SMTP, Teams | Use STARTTLS for authenticated SMTP. The Teams webhook prompt is masked and no test card is sent. |
+| ServiceDesk Plus, UniFi | Use a trusted SQL certificate. UniFi requires PowerShell 7 at runtime. Add the Network key before the optional Protect key. |
+
 ## 8b. Reports & Veeam (admin)
 
 **Scheduled reports** (standard) - the **Reports** tab. Define a report that runs a catalog script on

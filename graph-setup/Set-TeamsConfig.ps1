@@ -26,12 +26,12 @@ param(
     [string]$Target,          # optional named destination (e.g. 'veeam' = a personal flow); blank = default/shared channel
     [switch]$SkipTest,
     [switch]$Disable,
-    [switch]$Remove
+    [switch]$Remove,
+    [string]$OutFile
 )
 $ErrorActionPreference = 'Stop'
-$dataDir = Join-Path $PSScriptRoot '..\data'
-if (-not (Test-Path $dataDir)) { throw "Data dir not found: $dataDir" }
-$path = Join-Path $dataDir 'teams.config.json'
+$path = if ($OutFile) { $OutFile } else { Join-Path $PSScriptRoot '..\data\teams.config.json' }
+if (-not (Test-Path -LiteralPath (Split-Path -Parent $path) -PathType Container)) { throw 'Data directory missing.' }
 
 if ($Remove) {
     if (Test-Path $path) { Remove-Item $path -Force }
