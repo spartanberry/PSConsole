@@ -136,7 +136,7 @@ Confirm the write grant matches the app ID. Use an existing list for this grant.
                         case "dns": if(Uri.CheckHostName(v)!=UriHostNameType.Dns) error="Enter a DNS name without a port or path."; break;
                         case "required": if(v=="") error="Enter a value."; break;
                         case "guid": if(!Guid.TryParseExact(v,"D",out id)) error="Enter a GUID with hyphens."; break;
-                        case "port": if(!int.TryParse(v,out port)||port<1||port>65535) error="Use a port from 1 to 65535."; break;
+                        case "port": if(!Regex.IsMatch(v,"^[0-9]{1,5}$")||!int.TryParse(v,out port)||port<1||port>65535) error="Enter a port from 1 to 65535 using digits only."; break;
                         case "secret": if(v=="") error="Enter the secret value."; break;
                         case "consent": if(!((CheckBox)c).Checked) error="Confirm the grants or cancel and return later."; break;
                     }
