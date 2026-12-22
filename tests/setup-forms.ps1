@@ -60,6 +60,10 @@ if ($sec -isnot [securestring]) { throw 'Unmasked' }
     [Wizard]::directory=$true
     & $setup -Graphical -DataDir "$root/ad"
     if (!(Get-Content "$root/ad/config.json" -Raw | ConvertFrom-Json).ldapEnabled) { throw 'Missing directory' }
+    Remove-Item "$root/ad/provision.json"
+    [Wizard]::pages = ''
+    & $setup -Graphical -DataDir "$root/ad"
+    if ([Wizard]::pages -ne 'Provisioning defaults|') { throw 'Failed to resume directory setup' }
     & $setup -Graphical -AddOnsOnly
     if (!(Test-Path "$root/data/intune.config.json")) { throw 'Missing integration' }
     [Wizard]::pages

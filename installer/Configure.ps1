@@ -176,7 +176,7 @@ if ($Mode -eq 'Service') {
     if ($svc.Status -ne 'Stopped') { throw 'Stop the PSConsole service before changing TLS.' }
     Write-Host 'Choose an installed machine certificate or enter the absolute path of a PFX file to import.'
     $pfx = (Read-Host 'PFX file (leave blank to select an installed certificate)').Trim()
-    if ((Read-Host "Apply TLS for $dns, grant $account key access and start automatically on port 443? [y/N]") -notmatch '^(y|yes)$') { return }
+    if ((Read-Host "Apply TLS for $dns, grant $account key access and start automatically on port 443? [y/N]") -notmatch '^(y|yes)$') { Write-Host 'HTTPS setup skipped. No certificate or startup changes made.'; return }
     & "$PSScriptRoot\graph-setup\Set-TlsCertificate.ps1" -ServiceAccount $account -Hostname $dns -PfxPath $pfx -NoRestart -RequireKeyAccess
     Start-Service PSConsole
     $svc.WaitForStatus('Running',[TimeSpan]::FromSeconds(30))

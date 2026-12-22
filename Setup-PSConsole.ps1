@@ -223,7 +223,9 @@ Write-Host "  Left OFF until you've set up AD create-delegation and your departm
 Write-Host "  app under Config > Department mapping). This just seeds the domain-wide values."
 if ($Graphical) {
     $upn = ''; $disabledOu = ''
-    if ($ldapEnabled) {
+    $savedDirectory = Get-Content -LiteralPath (Join-Path $DataDir 'config.json') -Raw | ConvertFrom-Json
+    $ldapServer = $savedDirectory.ldapServer
+    if ($savedDirectory.ldapEnabled) {
         Show-SetupFields 'Provisioning defaults' 'Optional. Leave blank to configure later. Provisioning stays disabled until enabled in PSConsole.' ([ordered]@{
             'UPN suffix' = @('UPN / email suffix','text',$ldapServer)
             'Disabled OU' = @('Disabled accounts OU','text','')

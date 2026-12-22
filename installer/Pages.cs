@@ -57,7 +57,18 @@ The server protects these values with machine-scoped DPAPI. Restrict access to t
 4. In the registration choose Certificates & secrets > Certificates > Upload certificate. Upload only the public .cer file.
 5. Enter the application ID, initial tenant.onmicrosoft.com domain and certificate thumbprint in setup. No Exchange client secret is needed."},
                 {"SharePoint", @"1. On the Graph write registration grant Microsoft Graph > Application permissions > Sites.Selected and obtain admin consent.
-2. Ask a SharePoint administrator to grant this application's client ID write access on each specific inventory or tracking site. Tenant consent by itself gives no site access. Use the site permissions workflow in Admin Guide 8d.
+2. Ask a SharePoint administrator to grant this application's client ID write access on each specific inventory or tracking site. Tenant consent by itself gives no site access. In Microsoft Graph PowerShell, the administrator can use the following example after replacing the tenant, site and app ID. The full-control scope is for the administrator session only.
+
+Connect-MgGraph -TenantId '<tenant-guid>' -Scopes Sites.FullControl.All
+$site = Get-MgSite -SiteId 'contoso.sharepoint.com:/sites/ITOps'
+New-MgSitePermission -SiteId $site.Id -BodyParameter @{
+  roles = @('write')
+  grantedToIdentities = @(@{application = @{id = '<graph-write-client-id>'; displayName = 'PSConsole-Graph-Write'}})
+}
+Get-MgSitePermission -SiteId $site.Id
+Disconnect-MgGraph
+
+Confirm the write grant matches the app ID. Use an existing list for this grant.
 3. Prepare the list first. For inventory, collect its site ID, list ID and internal column names, which can differ from display labels. For tracking, collect the SharePoint host, site path and list name.
 4. Verify the intended list opens after setup. Do not broaden permissions to all sites to resolve a missing site grant."}
             };
@@ -70,6 +81,7 @@ The server protects these values with machine-scoped DPAPI. Restrict access to t
                 tab.Padding=new Padding(16);
                 tabs.TabPages.Add(tab);
             }
+            if(chapters.ContainsKey("This step")) tabs.SelectedIndex=tabs.TabCount-1;
             guide.ShowDialog(parent);
         }
     }
@@ -134,7 +146,8 @@ The server protects these values with machine-scoped DPAPI. Restrict access to t
                 page.DialogResult=DialogResult.OK;
             };
             if(title=="Choose optional integrations") save.Text="Review";
-            page.ActiveControl=body;
+            page.AcceptButton=save;
+            page.Shown+=(s,e)=>controls[0].Focus();
             var outcome=page.ShowDialog(owner);
             foreach(var c in controls) if(c is TextBox t && t.UseSystemPasswordChar) t.Clear();
             if(outcome!=DialogResult.OK){cancelled=true;throw new OperationCanceledException();}

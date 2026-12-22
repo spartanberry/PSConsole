@@ -48,7 +48,7 @@ if ($Graphical) { $choice = Select-SetupFeatures $menu } else {
 for ($i=0; $i -lt $names.Count; $i++) { Write-Host ("{0,2}. {1}" -f ($i+1),$menu[$names[$i]]) }
 $choice = Read-Host 'Choose numbers separated by commas, or Enter for none'
 }
-if ([string]::IsNullOrWhiteSpace($choice)) { return }
+if ([string]::IsNullOrWhiteSpace($choice)) { Write-Host 'No integrations selected.'; return }
 $selected = foreach ($item in $choice.Split(',')) {
     if ($item.Trim() -notmatch '^[1-9][0-9]?$' -or [int]$item -gt $names.Count) { throw 'Invalid selection. Rerun -AddOnsOnly.' }
     $names[[int]$item-1]
@@ -88,7 +88,7 @@ $plan += @($names | Where-Object { $selected -contains $_ -and $_ -notin 'graph'
 Write-Host "Features: $(($selected | Sort-Object -Unique) -join ', ')"
 Write-Host "Configuration files (including dependencies): $($plan -join ', ')"
 Write-Host 'Existing files are preserved. Only paste secrets at masked prompts. Restrict data folder access to the service and administrators.'
-if (!(Confirm-Step 'Continue with local configuration?')) { return }
+if (!(Confirm-Step 'Continue with local configuration?')) { Write-Host 'No integrations changed.'; return }
 $guidance = 'Grant admin consent for your tenant. Confirm the status shows Granted.'
 $ids = @()
 $knownTenant = $null
