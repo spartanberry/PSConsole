@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
@@ -124,6 +125,15 @@ Confirm the write grant matches the app ID. Use an existing list for this grant.
                     int port;
                     Guid id;
                     switch(kinds[i]){
+                        case "domain": if(!Regex.IsMatch(v,@"(?i)^[a-z0-9-]+\.onmicrosoft\.com$")) error="Use the initial tenant domain, for example contoso.onmicrosoft.com."; break;
+                        case "thumb":
+                            c.Text=Regex.Replace(v,@"[\s:\u200e\u200f]","");
+                            if(!Regex.IsMatch(c.Text,"(?i)^[a-f0-9]{40}$")) error="Paste the 40 hexadecimal digits from the certificate thumbprint.";
+                            break;
+                        case "hosts": if(!Regex.IsMatch(v,"(?i)^[a-z0-9.-]+(, *[a-z0-9.-]+)*$")) error="Separate host names with commas, for example hv01, hv02."; break;
+                        case "origin": if(!Regex.IsMatch(v,"(?i)^https://[a-z0-9.-]+(:[0-9]+)?/?$")) error="Use an HTTPS address without a path, for example https://console.example.org:8443."; break;
+                        case "smtpUser": if(v!="" && !((CheckBox)controls[i-1]).Checked) error="Enable STARTTLS or clear the username to use a relay."; break;
+                        case "dns": if(Uri.CheckHostName(v)!=UriHostNameType.Dns) error="Enter a DNS name without a port or path."; break;
                         case "required": if(v=="") error="Enter a value."; break;
                         case "guid": if(!Guid.TryParseExact(v,"D",out id)) error="Enter a GUID with hyphens."; break;
                         case "port": if(!int.TryParse(v,out port)||port<1||port>65535) error="Use a port from 1 to 65535."; break;

@@ -7,7 +7,8 @@ function RequiredText($Label, $Pattern = '.+') {
     do {
         $answer = (Read-Host $Label).Trim()
         if ($answer -match $Pattern) { return $answer }
-        Write-Warning 'Enter a valid value or press Ctrl+C to stop.'
+        if ($Graphical) { Write-Warning 'Check the format and try again, or select Cancel.' }
+        else { Write-Warning 'Enter a valid value or press Ctrl+C to stop.' }
     } while ($true)
 }
 function Confirm-Step($Label) { return (Read-Host "$Label [y/N]") -match '^(y|yes)$' }
@@ -123,7 +124,7 @@ foreach ($key in $plan) {
         }
         Write-Host $guidance
         if ($permissions -contains 'Sites.Selected') {
-            Write-Host 'Also grant this app write access only to the required SharePoint site(s). See Admin Guide 8d.'
+            Write-Host 'Also grant this app write access only to the required SharePoint site(s). See the SharePoint tab in the Azure setup guide or Admin Guide 8d.'
         }
         if ($Graphical) {
             $details = if ($permissions) { 'Microsoft Graph: ' + (($permissions | Sort-Object -Unique) -join ', ') } else { '' }
@@ -162,6 +163,7 @@ foreach ($key in $plan) {
                 if ($app -in $ids) { throw 'Use a separate Exchange registration.' }
                 $org = RequiredText 'Initial tenant domain (example.onmicrosoft.com)' '^[a-z0-9-]+\.onmicrosoft\.com$'
                 $thumb = RequiredText 'Certificate thumbprint' '^[a-f0-9]{40}$'
+                if (!(Test-Path -LiteralPath "Cert:\LocalMachine\My\$thumb")) { throw 'Certificate not found in Local Computer > Personal. Check the thumbprint.' }
                 $cert = Get-Item -LiteralPath "Cert:\LocalMachine\My\$thumb"
                 if (!$cert.HasPrivateKey -or $cert.NotAfter -le (Get-Date)) { throw 'Install a valid certificate with its private key.' }
                 Invoke-SetupHelper 'graph-setup/Set-ExoConfig.ps1' @{AppId=$app;Organization=$org;CertThumbprint=$thumb}

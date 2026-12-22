@@ -52,8 +52,8 @@ function Show-IntegrationFields($Key,$Tenant,$Permissions,$Existing) {
             $title = 'Exchange Online'
             $hint = 'Use a separate app with Exchange.ManageAsApp, admin consent and Exchange roles. See Azure setup guide > Exchange for certificate and module requirements.'
             $fields['EXO application ID (GUID)'] = @('Application ID','guid','')
-            $fields['Initial tenant domain (example.onmicrosoft.com)'] = @('Initial .onmicrosoft.com domain','required','')
-            $fields['Certificate thumbprint'] = @('Certificate thumbprint','required','')
+            $fields['Initial tenant domain (example.onmicrosoft.com)'] = @('Initial .onmicrosoft.com domain','domain','')
+            $fields['Certificate thumbprint'] = @('Certificate thumbprint','thumb','')
         }
         inventory {
             $title = 'SharePoint inventory'
@@ -74,7 +74,7 @@ function Show-IntegrationFields($Key,$Tenant,$Permissions,$Existing) {
         hyperv {
             $title = 'Hyper-V reports'
             $hint = 'Arrange read access separately. Migration stays disabled.'
-            $fields['Hosts separated by commas'] = @('Hosts separated by commas','required','')
+            $fields['Hosts separated by commas'] = @('Hosts separated by commas','hosts','')
             $fields['Cluster (optional)'] = @('Cluster (optional)','text','')
         }
         veeam {
@@ -91,7 +91,7 @@ function Show-IntegrationFields($Key,$Tenant,$Permissions,$Existing) {
             $fields['From address'] = @('From address','required','')
             $fields['Recipient addresses separated by commas'] = @('Recipients separated by commas','required','')
             $fields['Use STARTTLS? [y/N]'] = @('Use STARTTLS','check','y')
-            $fields['SMTP username (blank for relay)'] = @('Username (optional)','text','')
+            $fields['SMTP username (blank for relay)'] = @('Username (optional)','smtpUser','')
         }
         sdp {
             $title = 'ServiceDesk Plus'
@@ -102,7 +102,7 @@ function Show-IntegrationFields($Key,$Tenant,$Permissions,$Existing) {
         unifi {
             $title = 'UniFi'
             $fields['Console label'] = @('Console label','required','')
-            $fields['Console HTTPS origin'] = @('Console HTTPS origin','required','')
+            $fields['Console HTTPS origin'] = @('Console HTTPS origin','origin','')
             $fields['Add a Protect API key for this console? [y/N]'] = @('Also configure Protect','check','n')
         }
     }
@@ -164,17 +164,16 @@ if (!(Test-Path "$data\users.json") -or !(Test-Path "$data\config.json")) {
     throw 'Complete administrator configuration first.'
 }
 if ($Mode -eq 'Service') {
+    $svc = Get-Service PSConsole
+    if ($svc.Status -ne 'Stopped') { throw 'Stop the PSConsole service before changing TLS.' }
     Show-SetupFields 'HTTPS and startup' 'Use an existing machine certificate or supply a PFX path. You will confirm before setup changes the certificate or starts the service.' ([ordered]@{
-        'Enter the DNS name on the HTTPS certificate, for example console.example.org' = @('DNS name on certificate','required','')
+        'Enter the DNS name on the HTTPS certificate, for example console.example.org' = @('DNS name on certificate','dns','')
         'PFX file (leave blank to select an installed certificate)' = @('PFX path (optional)','text','')
     })
 }
 $dns = (Read-Host 'Enter the DNS name on the HTTPS certificate, for example console.example.org').Trim()
 if ([uri]::CheckHostName($dns) -ne 'Dns') { throw 'Enter a DNS name without a port or path.' }
 if ($Mode -eq 'Service') {
-    $svc = Get-Service PSConsole
-    if ($svc.Status -ne 'Stopped') { throw 'Stop the PSConsole service before changing TLS.' }
-    Write-Host 'Choose an installed machine certificate or enter the absolute path of a PFX file to import.'
     $pfx = (Read-Host 'PFX file (leave blank to select an installed certificate)').Trim()
     if ((Read-Host "Apply TLS for $dns, grant $account key access and start automatically on port 443? [y/N]") -notmatch '^(y|yes)$') { Write-Host 'HTTPS setup skipped. No certificate or startup changes made.'; return }
     & "$PSScriptRoot\graph-setup\Set-TlsCertificate.ps1" -ServiceAccount $account -Hostname $dns -PfxPath $pfx -NoRestart -RequireKeyAccess
