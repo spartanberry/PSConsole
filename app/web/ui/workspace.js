@@ -14,6 +14,47 @@
       localStorage.setItem(key + k, JSON.stringify(v));
     } catch {}
   }
+  const design = id("design");
+  const root = document.documentElement;
+  function theme(mode) {
+    root.dataset.theme = mode === "dark" ? "dark" : "light";
+    const next = root.dataset.theme === "dark" ? "Light" : "Dark";
+    id("themeLbl").textContent = next;
+    id("themeBtn").setAttribute("aria-label", "Switch to " + next + " mode");
+  }
+  const swatches = [...id("swatches").children];
+  function setPalette(value) {
+    const selected = swatches.find(b => b.dataset.palette === value) || swatches[0];
+    root.dataset.palette = selected.dataset.palette;
+    for (const button of swatches)
+      button.setAttribute("aria-pressed", String(button === selected));
+  }
+  id("colors").onclick = () => {
+    id("palettes").showModal();
+    id("swatches").querySelector('[aria-pressed="true"]').focus();
+  };
+  for (const button of swatches) {
+    button.onclick = () => {
+      setPalette(button.dataset.palette);
+      save("palette:" + design.value, button.dataset.palette);
+    };
+  }
+  function applyDesign() {
+    setPalette(read("palette:" + design.value, "default"));
+    root.dataset.design = design.value;
+    theme(read("theme:" + design.value, "light"));
+  }
+  design.value = read("design", "classic");
+  if (!design.value) design.value = "classic";
+  applyDesign();
+  design.onchange = () => {
+    save("design", design.value);
+    applyDesign();
+  };
+  id("themeBtn").onclick = () => {
+    theme(root.dataset.theme === "dark" ? "light" : "dark");
+    save("theme:" + design.value, root.dataset.theme);
+  };
   function el(tag, text) {
     const e = document.createElement(tag);
     e.textContent = text;

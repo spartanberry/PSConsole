@@ -164,19 +164,53 @@ function Get-AppChrome {
     $sub  = if ($Subtitle) { "<span class='sub'>$Subtitle</span>" } else { '' }
     $userChip = "<span class='chip'>$(ConvertTo-PSCEncoded ([string]$User.username)) &middot; $(ConvertTo-PSCEncoded $role)</span>"
 
-    $fouc   = "(function(){try{var t=localStorage.getItem('psc-theme')||'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();"
-    $toggle = "function pscToggleTheme(){var h=document.documentElement;var c=(h.getAttribute('data-theme')==='dark')?'light':'dark';h.setAttribute('data-theme',c);try{localStorage.setItem('psc-theme',c);}catch(e){}pscThemeLabel();}function pscThemeLabel(){var s=document.getElementById('themeLbl');if(!s)return;s.textContent=(document.documentElement.getAttribute('data-theme')==='dark')?'Light':'Dark';}pscThemeLabel();"
-    $themeBtn = "<button id='themeBtn' aria-label='Toggle theme' class='secondary' style='padding:5px 10px;display:inline-flex;align-items:center;gap:6px' onclick='pscToggleTheme()'>$($script:PSCIcons.theme)<span id='themeLbl'>Dark</span></button>"
-
-    $head = "<!DOCTYPE html><html data-theme='light'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>$Title - PSConsole</title>$(Get-AppStyles)<link rel='stylesheet' href='/ui/workspace.css'><script>$fouc</script></head>"
+    # Restore appearance before the first paint, even on large result pages.
+    $appearance = @"
+<script>
+try {
+  const prefix = 'psc:${scope}:';
+  const layoutName = JSON.parse(localStorage.getItem(prefix + 'design'));
+  const design = ['focus','console'].includes(layoutName) ? layoutName : 'classic';
+  document.documentElement.dataset.design = design;
+  if (JSON.parse(localStorage.getItem(prefix + 'theme:' + design)) === 'dark')
+    document.documentElement.dataset.theme = 'dark';
+  const palette = JSON.parse(localStorage.getItem(prefix + 'palette:' + design));
+  if (['teal','violet','amber','slate','rose'].includes(palette))
+    document.documentElement.dataset.palette = palette;
+} catch {}
+</script>
+"@
+    $themeBtn = "<button id='themeBtn' class='secondary' style='padding:5px 10px;display:inline-flex;align-items:center;gap:6px'>$($script:PSCIcons.theme)<span id='themeLbl'>Dark</span></button>"
+    $head = "<!DOCTYPE html><html data-theme='light'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>$Title - PSConsole</title>$(Get-AppStyles)<link rel='stylesheet' href='/ui/workspace.css'>$appearance</head>"
     $open = @"
 <body data-scope='$scope'>
 <header class='topbar'>
   <button id='menuToggle' aria-label='Toggle navigation' aria-controls='side'>&#9776;</button>
   <a class='brand' href='/dashboard'>$brandInner</a>
   <button id='finder'>$find <kbd>Ctrl / Cmd K</kbd></button>
-  <div class='right'>$themeBtn$userChip<form method='post' action='/logout'><button class='secondary'>Logout</button></form></div>
+  <div class='right'><select id='design' aria-label='Workspace layout'>
+    <option value='classic'>Classic</option>
+    <option value='focus'>Focus</option>
+    <option value='console'>Console</option>
+  </select>$themeBtn
+  <button class='secondary' id='colors' aria-label='Colors' aria-haspopup='dialog' title='Colors'><span>Colors</span></button>
+  $userChip<form method='post' action='/logout'><button class='secondary'>Logout</button></form></div>
 </header>
+<dialog id='palettes' aria-labelledby='paletteTitle'>
+  <form method='dialog'>
+    <h2 id='paletteTitle'>Workspace colors</h2>
+    <p>Choose a scheme for this layout in both light and dark mode.</p>
+    <div id='swatches'>
+      <button type='button' data-palette='default'>Default</button>
+      <button type='button' data-palette='teal'>Teal</button>
+      <button type='button' data-palette='violet'>Violet</button>
+      <button type='button' data-palette='amber'>Amber</button>
+      <button type='button' data-palette='slate'>Slate</button>
+      <button type='button' data-palette='rose'>Rose</button>
+    </div>
+    <button>Close colors</button>
+  </form>
+</dialog>
 <dialog id='searchBox' aria-label='Search workspace'>
   <input type='search' autofocus aria-label='Search' placeholder='$find'>
   <button class='secondary' onclick='this.closest("dialog").close()'>Close</button>
@@ -185,6 +219,6 @@ function Get-AppChrome {
 <div class='layout'><aside id='side' class='sidebar'><nav class='nav'>$nav</nav></aside>
 <div class='main'><main class='content'><h1>$Title</h1>$sub
 "@
-    $close = "</main></div></div><script>$toggle</script><script src='/ui/workspace.js'></script></body></html>"
+    $close = "</main></div></div><script src='/ui/workspace.js'></script></body></html>"
     @{ head = $head; open = $open; close = $close }
 }
