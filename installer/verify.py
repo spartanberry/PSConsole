@@ -27,12 +27,18 @@ def verify(msi):
     require(service['StartName'] == r'NT SERVICE\PSConsole' and service['StartType'] == '3'
             and not service['Password'], 'Service must be manual with no password')
     control, = rows('ServiceControl')
-    require(control['Event'] == '162' and control['Wait'] == '1', 'Unexpected service lifecycle')
+    require(control['Event'] == '163' and control['Wait'] == '1', 'Unexpected service lifecycle')
     ui = {r['Action']:int(r['Sequence']) for r in rows('InstallUISequence')}
     require(ui['CostFinalize'] < ui['Welcome'] < ui['ExecuteAction'] and ui['Done'] == -1, 'Missing UI')
     require({r['Dialog'] for r in rows('Dialog')} >= {'Welcome','Maintain','Done'}, 'Missing dialog')
     require(any(r['Name']=='PSConsole Configuration' for r in rows('Shortcut')), 'Missing launcher')
     require(len(rows('Upgrade')) == 2, 'Expected upgrade and downgrade detection')
+    require(ui['UserExit']==-2 and ui['FatalError']==-3 and props['ErrorDialog']=='ErrorDlg', 'Error UI missing')
+    seq = {r['Action']:r for r in rows('InstallExecuteSequence')}
+    require(int(seq['InstallInitialize']['Sequence']) < int(seq['RemoveExistingProducts']['Sequence'])
+            and 'NOT UPGRADINGPRODUCTCODE' in seq['DeleteServices']['Condition']
+            and 'NOT EXISTINGSERVICE' in seq['InstallServices']['Condition']
+            and 'SERVICE_START = "#2"' in seq['StartServices']['Condition'], 'Unsafe maintenance sequence')
     print('MSI database checks passed')
 
 

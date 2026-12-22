@@ -47,7 +47,7 @@ def build(tmp):
     xml = ET.parse(service)
     xml.find('arguments').text = r'-NoProfile -File "%BASE%\..\app\Start-PSConsole.ps1" -Port 443'
     xml.find('executable').text = r'%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe'
-    add(xml.getroot(),'logpath').text = r'%BASE%\..\data'
+    add(xml.getroot(),'logpath').text = r'%BASE%\..\data\logs'
     xml.write(service,encoding='utf-8')
     run(['dotnet','build','installer/Configure.csproj','-c','Release','--no-incremental'], check=True)
     exe = 'PSConsole.Configuration.exe'
@@ -61,7 +61,9 @@ def build(tmp):
     add(product,'Package',InstallerVersion='500',Compressed='yes',InstallScope='perMachine')
     add(product,'MajorUpgrade',DowngradeErrorMessage='A newer PSConsole is installed.')
     add(product,'Property',Id='DefaultUIFont',Value='BodyFont')
+    add(product,'Property',Id='ErrorDialog',Value='ErrorDlg')
     for prop, key, value in [
+        ('SERVICE_START',r'SYSTEM\CurrentControlSet\Services\PSConsole','Start'),
         ('EXISTINGSERVICE',r'SYSTEM\CurrentControlSet\Services\PSConsole','ImagePath'),
         ('NETRELEASE',r'SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full','Release')]:
         search = add(product,'Property',Id=prop)
@@ -90,7 +92,7 @@ def build(tmp):
         if name == 'service/PSConsole.exe':
             add(component,'ServiceInstall',Id='PSConsoleService',Name='PSConsole',DisplayName='PSConsole',
                 Type='ownProcess',Start='demand',ErrorControl='normal',Account=r'NT SERVICE\PSConsole',Vital='yes')
-            add(component,'ServiceControl',Id='PSConsoleControl',Name='PSConsole',Stop='both',Remove='uninstall',Wait='yes')
+            add(component,'ServiceControl',Id='PSConsoleControl',Name='PSConsole',Start='install',Stop='both',Remove='uninstall',Wait='yes')
     ET.ElementTree(wix).write(tmp/'package.wxs',encoding='utf-8')
     run(['wixl','-a','x64','-o','package.msi','package.wxs'],cwd=tmp,check=True)
     add_dialogs(tmp)

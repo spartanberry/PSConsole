@@ -55,6 +55,7 @@ param(
     [string]$Hostname,
     [string]$ServiceAccount = 'example\zpsconsole',
     [string]$ServiceName    = 'PSConsole',
+    [switch]$RequireKeyAccess,
     [switch]$NoRestart
 )
 $ErrorActionPreference = 'Stop'
@@ -143,9 +144,11 @@ try {
         Set-Acl -Path $keyPath -AclObject $acl
         Ok "Private-key Read granted to $ServiceAccount."
     } else {
+        if ($RequireKeyAccess) { throw 'Certificate key unavailable.' }
         Warn "Could not locate the private-key file automatically. Grant it manually: certlm.msc -> the cert -> All Tasks -> Manage Private Keys -> add '$ServiceAccount' = Read."
     }
 } catch {
+    if ($RequireKeyAccess) { throw 'Grant the service read access to the certificate private key and retry with a supported RSA certificate.' }
     Warn "Automatic key-ACL grant failed ($($_.Exception.Message))."
     Warn "Grant it manually: certlm.msc -> the cert -> All Tasks -> Manage Private Keys -> add '$ServiceAccount' = Read."
 }

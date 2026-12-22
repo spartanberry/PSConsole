@@ -35,7 +35,19 @@ def add_dialogs(tmp):
     dialog('Done','PSConsole setup finished',
            'For a new installation, open Start > PSConsole Configuration. Set up the administrator, select optional integrations, then configure HTTPS and check sign-in. '
            'After removal, any existing data remains on disk.', [('Finish','Return')])
-    table('TextStyle','TextStyle FaceName Size Color StyleBits','s72 l32 i2 I4 I2','TextStyle',
+    dialog('UserExit','Setup cancelled','Run setup again when ready.',[('Close','Return')])
+    dialog('FatalError','Setup failed','Check the Windows Application event log and prerequisites before retrying.',[('Close','Return')])
+    dialogs.append(('Progress',50,50,365,100,1,'PSConsole Setup','Status','',''))
+    controls.append(('Progress','Status','Text',16,25,330,45,3,'','Updating PSConsole files and service. Please wait.','',''))
+    dialogs.append(('ErrorDlg',50,50,365,165,65539,'PSConsole Setup','ErrorText','',''))
+    controls.append(('ErrorDlg','ErrorText','Text',12,10,340,105,3,'','','',''))
+    for label in ('Yes','No','Abort','Retry','Ignore','OK','Cancel'):
+        controls.append(('ErrorDlg',label,'PushButton',0,125,65,20,3,'',label,'',''))
+        events.append(('ErrorDlg',label,'EndDialog',label,'1',1))
+    table('Error','Error Message','i2 L0','Error',[
+        (1709,'[2]'),(1920,'Service [2] could not start. Check the service identity and Windows Application log.'),
+        (1923,'Service [2] could not be installed. Check service registration and administrator privileges.')])
+    table('TextStyle' ,'TextStyle FaceName Size Color StyleBits','s72 l32 i2 I4 I2','TextStyle',
           [('BodyFont','Segoe UI',9,0,0),('HeadingFont','Segoe UI',14,0,1)])
     table('Dialog','Dialog HCentering VCentering Width Height Attributes Title Control_First Control_Default Control_Cancel',
           's72 i2 i2 i2 i2 I4 L128 s50 S50 S50','Dialog',dialogs)
@@ -46,5 +58,19 @@ def add_dialogs(tmp):
     sequence = check_output(['msiinfo','export','package.msi','InstallUISequence'],cwd=tmp,text=True)
     rows = [line.split('\t') for line in sequence.splitlines()[3:]]
     rows.extend([('Welcome','NOT Installed',1250),('Maintain','Installed AND NOT REMOVE AND NOT REINSTALL',1251),
-                 ('Done','1',-1)])
+                 ('Progress','1',1290),('Done','1',-1),('UserExit','1',-2),('FatalError','1',-3)])
     table('InstallUISequence','Action Condition Sequence','s72 S255 I2','Action',rows)
+
+    # Keep the registered identity and startup setting across removal of the old product.
+    seq = check_output(['msiinfo','export','package.msi','InstallExecuteSequence'],cwd=tmp,text=True)
+    actions = [line.split('\t') for line in seq.splitlines()[3:]]
+    for row in actions:
+        if row[0] == 'RemoveExistingProducts':
+            row[2] = '1501'
+        if row[0] == 'DeleteServices':
+            row[1] = 'VersionNT AND NOT UPGRADINGPRODUCTCODE'
+        if row[0] == 'InstallServices':
+            row[1] = 'VersionNT AND NOT EXISTINGSERVICE'
+        if row[0] == 'StartServices':
+            row[1] = 'VersionNT AND (Installed OR WIX_UPGRADE_DETECTED) AND SERVICE_START = "#2" AND NOT REMOVE'
+    table('InstallExecuteSequence','Action Condition Sequence','s72 S255 I2','Action',actions)

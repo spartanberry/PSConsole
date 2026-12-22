@@ -11,6 +11,7 @@ public static class Wizard {
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly StringBuilder Notes = new StringBuilder();
     static Form owner;
+    static bool cancelled;
 
     [STAThread]
     public static void Main() {
@@ -38,6 +39,7 @@ public static class Wizard {
 
     static void Run(string mode) {
         Notes.Clear();
+        cancelled=false;
         try {
             using(var rs=RunspaceFactory.CreateRunspace()) {
                 rs.ThreadOptions=PSThreadOptions.UseCurrentThread;
@@ -52,12 +54,18 @@ public static class Wizard {
             }
             MessageBox.Show(owner, Notes.Length==0 ? "Step complete." : Notes.ToString(), "PSConsole");
         } catch(Exception ex) {
+            if(cancelled) {
+                MessageBox.Show(owner,"Cancelled. Previously saved settings are retained.","PSConsole");
+                return;
+            }
             var err = ex as RuntimeException;
-            string detail = err != null && err.ErrorRecord != null &&
-                err.ErrorRecord.Exception is RuntimeException && err.ErrorRecord.InvocationInfo != null &&
-                err.ErrorRecord.InvocationInfo.Line.TrimStart().StartsWith("throw '") ?
-                err.Message : "Check the selected settings, folder access and Windows prerequisites.";
-            MessageBox.Show(owner, "Step stopped. Completed files are retained.\n"+detail,"PSConsole");
+            string detail = "Check file permissions, prerequisites and the Windows Application event log.";
+            if(ex is PSSecurityException || err?.ErrorRecord?.CategoryInfo.Category == ErrorCategory.SecurityError)
+                detail = "Windows policy blocked a script. Use an approved signed build or contact your administrator.";
+            else if(err?.ErrorRecord?.FullyQualifiedErrorId == err?.Message && err != null &&
+                    err.ErrorRecord?.InvocationInfo?.Line?.Contains("throw ") == true)
+                detail = err.Message;
+            MessageBox.Show(owner, "Step stopped. Completed files are retained.\n"+Notes+"\n"+detail,"PSConsole");
         } finally { Notes.Clear(); }
     }
 
@@ -76,7 +84,11 @@ public static class Wizard {
             page.AcceptButton=next;
             page.CancelButton=cancel;
             page.ActiveControl=field;
-            if(page.ShowDialog(owner)!=DialogResult.OK) throw new OperationCanceledException();
+            if(page.ShowDialog(owner)!=DialogResult.OK) {
+                field.Clear();
+                cancelled=true;
+                throw new OperationCanceledException();
+            }
             if(!secret) return field.Text;
             var value=new SecureString();
             foreach(char c in field.Text) value.AppendChar(c);
