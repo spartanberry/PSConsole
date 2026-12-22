@@ -526,6 +526,13 @@ this). Single-choice (dropdown/radio) columns take a plain string.
 1. Install prerequisites: Windows Server, PowerShell 5.1, and the Pode module (vendored in
    `modules\Pode`, or `Install-Module Pode`). Install `ExchangeOnlineManagement` if using EXO.
 2. Copy the repo's `psconsole\` contents to `E:\apps\PSConsole` (or the versioned zip).
+   Run `.\Setup-PSConsole.ps1 -Preflight` in Windows PowerShell 5.1 from the extracted root.
+   This checks the shell, bundled application and Pode entry points, TLS helper and readability
+   and JSON syntax of existing core files. It does not write files, check write access, validate
+   configuration values, or test HTTPS. Missing WinSW files are warnings for manual hosting.
+   Before registration, replace the sample path and certificate placeholder in the service XML.
+   For upgrades, back up the entire data directory and service configuration first. Do not use
+   `-Force` to upgrade. It replaces existing settings with first-run defaults and prompt responses.
 3. Install a TLS cert; note its thumbprint. Register the WinSW service (`service\PSConsole.xml`) with
    the port + cert thumbprint. Grant `zpsconsole` "Log on as a service".
 4. **Create `data\`** (gitignored, so not in the repo). The fastest path is the guided first-run

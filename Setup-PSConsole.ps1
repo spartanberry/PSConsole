@@ -16,6 +16,9 @@
 .PARAMETER DataDir
     Where to write the config. Default: the data\ folder next to this script.
 
+.PARAMETER Preflight
+    Check configuration prerequisites without prompting or writing files.
+
 .PARAMETER Force
     Overwrite existing data files without prompting (a timestamped .bak is still made first).
 
@@ -25,7 +28,8 @@
 [CmdletBinding()]
 param(
     [string]$DataDir = (Join-Path $PSScriptRoot 'data'),
-    [switch]$Force
+    [switch]$Force,
+    [switch]$Preflight
 )
 $ErrorActionPreference = 'Stop'
 
@@ -68,7 +72,7 @@ function New-PasswordHash([string]$Password) {
 }
 
 function Save-File([string]$Path, [string]$Json) {
-    if (Test-Path $Path) {
+    if (Test-Path -LiteralPath $Path) {
         if (-not $Force) {
             if (-not (AskBool "  $([IO.Path]::GetFileName($Path)) exists - overwrite?" $false)) { Warn "  skipped $Path"; return $false }
         }
@@ -76,15 +80,64 @@ function Save-File([string]$Path, [string]$Json) {
         Copy-Item -LiteralPath $Path -Destination $bak -Force
         Warn "  backed up existing -> $([IO.Path]::GetFileName($bak))"
     }
-    Set-Content -Path $Path -Value $Json -Encoding UTF8
+    Set-Content -LiteralPath $Path -Value $Json -Encoding UTF8
     Ok "  wrote $Path"
     return $true
 }
 
+function Test-SetupPrerequisites {
+    param([string]$Root, [string]$Target, [bool]$WindowsPowerShell51)
+
+    if (-not $WindowsPowerShell51) {
+        'Run Setup-PSConsole.ps1 with Windows PowerShell 5.1 (powershell.exe) on Windows Server.'
+    }
+    foreach ($file in 'app/Start-PSConsole.ps1','app/lib/PSConsoleLib.psm1',
+        'modules/Pode/Pode.psd1','modules/Pode/Pode.psm1','modules/Pode/Pode.Internal.psm1','graph-setup/Set-TlsCertificate.ps1') {
+        if (-not (Test-Path -LiteralPath (Join-Path $Root $file) -PathType Leaf)) {
+            "Missing $file. Extract the complete PSConsole release and retry."
+        }
+    }
+    if (Test-Path -LiteralPath $Target -PathType Leaf) {
+        'DataDir points to a file. Choose a directory with -DataDir.'
+        return
+    }
+    foreach ($name in 'users.json','config.json','provision.json') {
+        $path = Join-Path $Target $name
+        if (Test-Path -LiteralPath $path -PathType Container) {
+            "$name is a directory. Back it up and resolve the name conflict before setup."
+        } elseif (Test-Path -LiteralPath $path -PathType Leaf) {
+            try {
+                $raw = Get-Content -LiteralPath $path -Raw -ErrorAction Stop
+                if ([string]::IsNullOrWhiteSpace($raw)) { throw 'Empty file' }
+                $null = ConvertFrom-Json -InputObject $raw -ErrorAction Stop
+                Info "  Existing $name found. Keep it when prompted to preserve current settings."
+            } catch {
+                "Cannot read or parse $name. Check permissions or restore a valid JSON backup."
+            }
+        }
+    }
+}
+
+Head 'Setup prerequisites'
+$desktop51 = $PSVersionTable.PSEdition -eq 'Desktop' -and
+    $PSVersionTable.PSVersion.Major -eq 5 -and $PSVersionTable.PSVersion.Minor -eq 1
+$problems = @(Test-SetupPrerequisites -Root $PSScriptRoot -Target $DataDir -WindowsPowerShell51 $desktop51)
+foreach ($problem in $problems) { Warn "  $problem" }
+$serviceXml = Join-Path $PSScriptRoot 'service/PSConsole.xml'
+if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'service/PSConsole.exe') -PathType Leaf) -or
+    -not (Test-Path -LiteralPath $serviceXml -PathType Leaf)) {
+    Warn '  WinSW files missing. Restore service/PSConsole.exe and PSConsole.xml before service registration.'
+} else {
+    Info '  Before registering WinSW, verify the installation path, port and certificate in service/PSConsole.xml.'
+}
+if ($problems.Count) { throw 'Setup prerequisites failed. Resolve the items above and rerun -Preflight.' }
+Ok '  Configuration prerequisites passed. TLS and service startup still require verification.'
+if ($Preflight) { return }
+
 # --- start -------------------------------------------------------------------------------------
 Info "`nPSConsole first-run setup"
 Info "Config folder: $DataDir"
-if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null; Ok "created $DataDir" }
+if (-not (Test-Path -LiteralPath $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null; Ok "created $DataDir" }
 
 # 1) Local admin account ------------------------------------------------------------------------
 Head "1. Local admin account"

@@ -10,9 +10,10 @@ on Windows PowerShell 5.1.
 1. **Unzip / clone** the release onto the server that will host it.
 2. **Run the first-run setup** from the install root (creates your admin login and base config):
    ```powershell
+   .\Setup-PSConsole.ps1 -Preflight
    .\Setup-PSConsole.ps1
    ```
-   It prompts for a local admin account, your AD/LDAP auth + role groups, and the user-provisioning
+   Run the second command only after the read-only check passes. Setup prompts for a local admin account, your AD/LDAP auth + role groups, and the user-provisioning
    basics, then lists the remaining guided helpers.
 3. **Install a TLS certificate** and point the site at it:
    ```powershell
