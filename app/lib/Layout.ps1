@@ -174,6 +174,9 @@ try {
   document.documentElement.dataset.design = design;
   if (JSON.parse(localStorage.getItem(prefix + 'theme:' + design)) === 'dark')
     document.documentElement.dataset.theme = 'dark';
+  const palette = JSON.parse(localStorage.getItem(prefix + 'palette:' + design));
+  if (['teal','violet','amber','slate','rose'].includes(palette))
+    document.documentElement.dataset.palette = palette;
 } catch {}
 </script>
 "@
@@ -189,8 +192,25 @@ try {
     <option value='classic'>Classic</option>
     <option value='focus'>Focus</option>
     <option value='console'>Console</option>
-  </select>$themeBtn$userChip<form method='post' action='/logout'><button class='secondary'>Logout</button></form></div>
+  </select>$themeBtn
+  <button class='secondary' id='colors' aria-label='Colors' aria-haspopup='dialog' title='Colors'><span>Colors</span></button>
+  $userChip<form method='post' action='/logout'><button class='secondary'>Logout</button></form></div>
 </header>
+<dialog id='palettes' aria-labelledby='paletteTitle'>
+  <form method='dialog'>
+    <h2 id='paletteTitle'>Workspace colors</h2>
+    <p>Choose a scheme for this layout in both light and dark mode.</p>
+    <div id='swatches'>
+      <button type='button' data-palette='default'>Default</button>
+      <button type='button' data-palette='teal'>Teal</button>
+      <button type='button' data-palette='violet'>Violet</button>
+      <button type='button' data-palette='amber'>Amber</button>
+      <button type='button' data-palette='slate'>Slate</button>
+      <button type='button' data-palette='rose'>Rose</button>
+    </div>
+    <button>Close colors</button>
+  </form>
+</dialog>
 <dialog id='searchBox' aria-label='Search workspace'>
   <input type='search' autofocus aria-label='Search' placeholder='$find'>
   <button class='secondary' onclick='this.closest("dialog").close()'>Close</button>

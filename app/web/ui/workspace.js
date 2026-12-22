@@ -22,7 +22,25 @@
     id("themeLbl").textContent = next;
     id("themeBtn").setAttribute("aria-label", "Switch to " + next + " mode");
   }
+  const swatches = [...id("swatches").children];
+  function setPalette(value) {
+    const selected = swatches.find(b => b.dataset.palette === value) || swatches[0];
+    root.dataset.palette = selected.dataset.palette;
+    for (const button of swatches)
+      button.setAttribute("aria-pressed", String(button === selected));
+  }
+  id("colors").onclick = () => {
+    id("palettes").showModal();
+    id("swatches").querySelector('[aria-pressed="true"]').focus();
+  };
+  for (const button of swatches) {
+    button.onclick = () => {
+      setPalette(button.dataset.palette);
+      save("palette:" + design.value, button.dataset.palette);
+    };
+  }
   function applyDesign() {
+    setPalette(read("palette:" + design.value, "default"));
     root.dataset.design = design.value;
     theme(read("theme:" + design.value, "light"));
   }

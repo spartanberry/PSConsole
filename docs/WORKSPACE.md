@@ -22,6 +22,8 @@ Use the layout list in the header. The adjacent button names the mode it will sw
 | Focus | Right navigation, centered reading area and larger action tiles | [Light](images/workspace-focus-light.png) · [Dark](images/workspace-focus-dark.png) |
 | Console | Compact navigation and a multi-column library when space permits | [Light](images/workspace-console-light.png) · [Dark](images/workspace-console-dark.png) |
 
+Select **Colors** (the round swatch on smaller screens) to try Teal, Violet, Amber, Slate or Rose. Changes apply immediately to the header, workspace background, links and primary actions. Choose **Default** to restore the layout’s original colors. Each operator’s browser remembers one palette per layout across both modes. Status indicators and destructive actions keep their existing colors.
+
 Set PSC_DESIGNS=1 to regenerate these six captures. Set PSC_CONTRAST=1 with axe-core available to check dashboard text contrast in each combination.
 
 ## Behavior and limits

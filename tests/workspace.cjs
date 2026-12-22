@@ -182,13 +182,23 @@ const scripts = [
         await p.focus("#design");
         await p.keyboard.press("Tab");
         assert(await p.locator("#themeBtn:focus-visible").count());
-        if (process.env.PSC_CONTRAST) {
+        if (process.env.PSC_CONTRAST)
           await p.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
-          const failures = await p.evaluate(async () => (await axe.run({
-            runOnly: ["color-contrast"]
-          })).violations.flatMap(v => v.nodes.map(n => n.target.join(" "))));
-          assert.deepEqual(failures, [], design + " " + theme + ": " + failures);
+        const accents = new Set();
+        for (const color of ["teal", "violet", "amber", "slate", "rose", "default"]) {
+          await p.click("#colors");
+          await p.click('#swatches [data-palette="' + color + '"]');
+          await p.keyboard.press("Escape");
+          assert.equal(await p.getAttribute("html", "data-palette"), color);
+          accents.add(await p.locator("#actions a").first().evaluate(el => getComputedStyle(el).color));
+          if (process.env.PSC_CONTRAST) {
+            const failures = await p.evaluate(async () => (await axe.run({
+              runOnly: ["color-contrast"]
+            })).violations.flatMap(v => v.nodes.map(n => n.target.join(" "))));
+            assert.deepEqual(failures, [], [design, theme, color, failures].join(" "));
+          }
         }
+        assert.equal(accents.size, 6);
         if (process.env.PSC_DESIGNS)
           await p.screenshot({ path: "docs/images/workspace-" + design + "-" + theme + ".png" });
         for (const width of [320, 375, 801, 1360]) {
@@ -199,7 +209,14 @@ const scripts = [
     }
     await p.selectOption("#design", "focus");
     assert.equal(await p.getAttribute("html", "data-theme"), "dark");
+    await p.click("#colors");
+    await p.click('#swatches [data-palette="amber"]');
+    await p.click("#palettes button:last-child:not([type])");
+    await p.selectOption("#design", "classic");
+    assert.equal(await p.getAttribute("html", "data-palette"), "default");
+    await p.selectOption("#design", "focus");
     await go("/audit");
+    assert.equal(await p.getAttribute("html", "data-palette"), "amber");
     await p.getByLabel("From", { exact: true }).fill("2026-01-01T00:00");
     await p.getByText("Apply", { exact: true }).click();
     await p.getByText(/filtered/).waitFor();
@@ -209,6 +226,8 @@ const scripts = [
     await go("/users/onboarding");
     assert.equal(await p.inputValue("#design"), "classic");
     assert.equal(await p.getAttribute("html", "data-theme"), "light");
+    await p.selectOption("#design", "focus");
+    assert.equal(await p.getAttribute("html", "data-palette"), "default");
     await p.fill("#queueSearch", "taylor");
     await p.getByText("1 matching records").waitFor();
     await fits();
