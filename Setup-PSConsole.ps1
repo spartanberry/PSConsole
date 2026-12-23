@@ -3,18 +3,25 @@
     First-run setup for a new PSConsole install. Fills in the pieces that don't ship in the package:
     the local admin login, directory (LDAP/AD) auth + role groups, and the user-provisioning basics.
 
-    Run this ONCE on the server, from the folder this script lives in, after unzipping PSConsole.
+    Run this on the server, from the folder this script lives in, after unzipping PSConsole.
     It writes data\users.json, data\config.json and data\provision.json (backing up any that exist).
     It does NOT touch the certificate, cloud apps, or the Windows service - those have their own
-    guided helpers, listed at the end.
+    guided helpers. Optional integrations can be configured now or with -AddOnsOnly.
 
 .DESCRIPTION
-    Nothing here is secret at rest except the admin password, which is stored only as a PBKDF2 hash
+    The local admin password is stored only as a PBKDF2 hash
     (never in plain text) - the same scheme the app uses. Directory passwords are never stored; AD
-    login validates against your domain controller at sign-in time.
+    login validates against your domain controller at sign-in time. Optional add-on helpers use
+    machine-bound DPAPI for stored secrets. Restrict the data directory before adding credentials.
 
 .PARAMETER DataDir
     Where to write the config. Default: the data\ folder next to this script.
+
+.PARAMETER AddOnsOnly
+    Configure optional integrations without running the core wizard.
+
+.PARAMETER Preflight
+    Check configuration prerequisites without prompting or writing files.
 
 .PARAMETER Force
     Overwrite existing data files without prompting (a timestamped .bak is still made first).
@@ -25,7 +32,10 @@
 [CmdletBinding()]
 param(
     [string]$DataDir = (Join-Path $PSScriptRoot 'data'),
-    [switch]$Force
+    [switch]$Force,
+    [switch]$Graphical,
+    [switch]$AddOnsOnly,
+    [switch]$Preflight
 )
 $ErrorActionPreference = 'Stop'
 
@@ -68,7 +78,7 @@ function New-PasswordHash([string]$Password) {
 }
 
 function Save-File([string]$Path, [string]$Json) {
-    if (Test-Path $Path) {
+    if (Test-Path -LiteralPath $Path) {
         if (-not $Force) {
             if (-not (AskBool "  $([IO.Path]::GetFileName($Path)) exists - overwrite?" $false)) { Warn "  skipped $Path"; return $false }
         }
@@ -76,17 +86,80 @@ function Save-File([string]$Path, [string]$Json) {
         Copy-Item -LiteralPath $Path -Destination $bak -Force
         Warn "  backed up existing -> $([IO.Path]::GetFileName($bak))"
     }
-    Set-Content -Path $Path -Value $Json -Encoding UTF8
+    Set-Content -LiteralPath $Path -Value $Json -Encoding UTF8
     Ok "  wrote $Path"
     return $true
 }
 
+function Test-SetupPrerequisites {
+    param([string]$Root, [string]$Target, [bool]$WindowsPowerShell51)
+
+    if (-not $WindowsPowerShell51) {
+        'Run Setup-PSConsole.ps1 with Windows PowerShell 5.1 (powershell.exe) on Windows Server.'
+    }
+    foreach ($file in 'Setup-AddOns.ps1','app/Start-PSConsole.ps1','app/lib/PSConsoleLib.psm1',
+        'modules/Pode/Pode.psd1','modules/Pode/Pode.psm1','modules/Pode/Pode.Internal.psm1','graph-setup/Set-TlsCertificate.ps1') {
+        if (-not (Test-Path -LiteralPath (Join-Path $Root $file) -PathType Leaf)) {
+            "Missing $file. Extract the complete PSConsole release and retry."
+        }
+    }
+    if (Test-Path -LiteralPath $Target -PathType Leaf) {
+        'DataDir points to a file. Choose a directory with -DataDir.'
+        return
+    }
+    foreach ($name in 'users.json','config.json','provision.json') {
+        $path = Join-Path $Target $name
+        if (Test-Path -LiteralPath $path -PathType Container) {
+            "$name is a directory. Back it up and resolve the name conflict before setup."
+        } elseif (Test-Path -LiteralPath $path -PathType Leaf) {
+            try {
+                $raw = Get-Content -LiteralPath $path -Raw -ErrorAction Stop
+                if ([string]::IsNullOrWhiteSpace($raw)) { throw 'Empty file' }
+                $null = ConvertFrom-Json -InputObject $raw -ErrorAction Stop
+                Info "  Existing $name found. Keep it when prompted to preserve current settings."
+            } catch {
+                "Cannot read or parse $name. Check permissions or restore a valid JSON backup."
+            }
+        }
+    }
+}
+
+Head 'Setup prerequisites'
+$desktop51 = $PSVersionTable.PSEdition -eq 'Desktop' -and
+    $PSVersionTable.PSVersion.Major -eq 5 -and $PSVersionTable.PSVersion.Minor -eq 1
+$problems = @(Test-SetupPrerequisites -Root $PSScriptRoot -Target $DataDir -WindowsPowerShell51 $desktop51)
+foreach ($problem in $problems) { Warn "  $problem" }
+$serviceXml = Join-Path $PSScriptRoot 'service/PSConsole.xml'
+if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'service/PSConsole.exe') -PathType Leaf) -or
+    -not (Test-Path -LiteralPath $serviceXml -PathType Leaf)) {
+    Warn '  WinSW files missing. Restore service/PSConsole.exe and PSConsole.xml before service registration.'
+} else {
+    Info '  Before registering WinSW, verify the installation path, port and certificate in service/PSConsole.xml.'
+}
+if ($problems.Count) { throw 'Setup prerequisites failed. Resolve the items above and rerun -Preflight.' }
+Ok '  Configuration prerequisites passed. TLS and service startup still require verification.'
+if ($Preflight) { return }
+
 # --- start -------------------------------------------------------------------------------------
 Info "`nPSConsole first-run setup"
 Info "Config folder: $DataDir"
-if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null; Ok "created $DataDir" }
+if (-not (Test-Path -LiteralPath $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null; Ok "created $DataDir" }
+
+$DataDir = (Get-Item -LiteralPath $DataDir).FullName
+if ($AddOnsOnly) {
+    & (Join-Path $PSScriptRoot 'Setup-AddOns.ps1') -DataDir $DataDir -Graphical:$Graphical
+    return
+}
 
 # 1) Local admin account ------------------------------------------------------------------------
+if (!$Graphical -or !(Test-Path -LiteralPath (Join-Path $DataDir 'users.json'))) {
+if ($Graphical) {
+    Show-SetupFields 'Local administrator' 'Create a local sign-in for PSConsole. Use at least eight characters. Directory sign-in is optional.' ([ordered]@{
+        'Admin username [admin]' = @('Username','required','admin')
+        'Password' = @('Password','secret','')
+        'Confirm password' = @('Confirm password','secret','')
+    })
+}
 Head "1. Local admin account"
 Write-Host "  A built-in login so you can reach the app before AD auth is configured."
 $adminUser = Ask 'Admin username' 'admin'
@@ -94,7 +167,7 @@ $pw = $null
 while ($true) {
     $p1 = Read-Plain 'Password'
     $p2 = Read-Plain 'Confirm password'
-    if ($p1 -ne $p2)      { Warn '  passwords do not match - try again'; continue }
+    if ($p1 -cne $p2)      { Warn '  passwords do not match - try again'; continue }
     if ($p1.Length -lt 8) { Warn '  use at least 8 characters - try again'; continue }
     $pw = $p1; break
 }
@@ -104,17 +177,32 @@ $pw = $null; $p1 = $null; $p2 = $null
 $usersJson = "[`r`n" + ($userObj | ConvertTo-Json -Depth 8) + "`r`n]"
 Save-File (Join-Path $DataDir 'users.json') $usersJson | Out-Null
 
+}
+if (!$Graphical -or !(Test-Path -LiteralPath (Join-Path $DataDir 'config.json'))) {
 # 2) Directory (AD/LDAP) auth + role groups -----------------------------------------------------
 Head "2. Directory login and roles"
 Write-Host "  Optional now - you can leave AD off and configure it later in the app under Config."
 $ldapEnabled = AskBool 'Enable AD/LDAP login now?' $false
+if ($Graphical -and $ldapEnabled) {
+    Show-SetupFields 'Directory sign-in' 'Use a directory server DNS name. Separate group names with commas. Administrators have full access.' ([ordered]@{
+        'AD domain FQDN (LDAP server), e.g. example.org [example.org]' = @('Directory domain','required','')
+        'LDAP port [636]' = @('LDAP port','port','636')
+        'Use LDAPS (SSL)? (Y/n)' = @('Use LDAPS','check','y')
+        'Admin AD group name(s), comma-separated [PSConsole-Admin]' = @('Administrator groups','required','PSConsole-Admin')
+        'HelpDesk AD group name(s), comma-separated' = @('Helpdesk groups (optional)','text','')
+    })
+}
+if (!$Graphical -or $ldapEnabled) {
 $ldapServer  = Ask 'AD domain FQDN (LDAP server), e.g. example.org' 'example.org'
 $ldapPort    = [int](Ask 'LDAP port' '636')
 $ldapSsl     = AskBool 'Use LDAPS (SSL)?' $true
 Write-Host "  Roles map to AD groups (by group name/CN). Admin = full access; HelpDesk = run + decommission."
 $adminGroups = AskList 'Admin AD group name(s), comma-separated' 'PSConsole-Admin'
 $hdGroups    = AskList 'HelpDesk AD group name(s), comma-separated' ''
-$certThumb   = Ask 'TLS cert thumbprint (blank = set later with Set-TlsCertificate.ps1)' ''
+} else {
+    $ldapServer = ''; $ldapPort = 636; $ldapSsl = $true; $adminGroups = @(); $hdGroups = @()
+}
+$certThumb = if ($Graphical) { '' } else { Ask 'TLS cert thumbprint (blank = set later with Set-TlsCertificate.ps1)' '' }
 $config = [ordered]@{
     ldapEnabled    = $ldapEnabled
     ldapServer     = $ldapServer
@@ -127,12 +215,28 @@ $config = [ordered]@{
 }
 Save-File (Join-Path $DataDir 'config.json') ($config | ConvertTo-Json -Depth 8) | Out-Null
 
+}
+if (!$Graphical -or !(Test-Path -LiteralPath (Join-Path $DataDir 'provision.json'))) {
 # 3) User provisioning basics -------------------------------------------------------------------
 Head "3. User provisioning basics"
 Write-Host "  Left OFF until you've set up AD create-delegation and your department map (do that in the"
 Write-Host "  app under Config > Department mapping). This just seeds the domain-wide values."
+if ($Graphical) {
+    $upn = ''; $disabledOu = ''
+    $savedDirectory = Get-Content -LiteralPath (Join-Path $DataDir 'config.json') -Raw | ConvertFrom-Json
+    $ldapServer = $savedDirectory.ldapServer
+    if ($savedDirectory.ldapEnabled) {
+        Show-SetupFields 'Provisioning defaults' 'Optional. Leave blank to configure later. Provisioning stays disabled until enabled in PSConsole.' ([ordered]@{
+            'UPN suffix' = @('UPN / email suffix','text',$ldapServer)
+            'Disabled OU' = @('Disabled accounts OU','text','')
+        })
+        $upn = Read-Host 'UPN suffix'
+        $disabledOu = Read-Host 'Disabled OU'
+    }
+} else {
 $upn        = Ask 'UPN / email suffix for new users, e.g. example.com' 'example.com'
 $disabledOu = Ask 'Disabled Accounts OU (full DN)' 'OU=Disabled Accounts,DC=example,DC=org'
+}
 $prov = [ordered]@{
     enabled                 = $false
     upnSuffix               = $upn
@@ -149,17 +253,18 @@ $prov = [ordered]@{
 }
 Save-File (Join-Path $DataDir 'provision.json') ($prov | ConvertTo-Json -Depth 8) | Out-Null
 
-# --- done + what's next ------------------------------------------------------------------------
-Head "Setup complete"
-Ok "  Local admin '$adminUser' created; core config written."
-Write-Host ""
-Info "Next steps (each has its own guided helper):"
-Write-Host "  * TLS certificate .......... graph-setup\Set-TlsCertificate.ps1   (HTTPS cert + service restart)"
-Write-Host "  * Email notifications ...... graph-setup\Set-SmtpConfig.ps1        (create/decommission emails)"
-Write-Host "  * Cloud read (Entra) ....... graph-setup\Set-GraphCredential.ps1   (dashboards / Entra scripts)"
-Write-Host "  * Cloud write (onboarding) . graph-setup\Set-GraphWriteCredential.ps1"
-Write-Host "  * Exchange Online .......... graph-setup\Set-ExoConfig.ps1         (mail-enabled groups)"
-Write-Host "  * Register the Windows service (WinSW) and grant it 'Log on as a service' + private-key read."
-Write-Host "  * Finish department mapping in the app: Config > Department mapping, then flip provisioning on."
-Write-Host ""
-Info "Start it: register/start the PSConsole service (or run app\Start-PSConsole.ps1), browse https://<host>, sign in as '$adminUser'."
+}
+if ($Graphical) {
+    Write-Host 'Core setup complete. Choose optional integrations from the home screen. Configure HTTPS before sign-in. Provisioning remains off on new installs.'
+    return
+}
+Head '4. Optional integrations'
+if (AskBool 'Choose add-ons now?' $false) {
+    & (Join-Path $PSScriptRoot 'Setup-AddOns.ps1') -DataDir $DataDir -Graphical:$Graphical
+}
+Head 'Next steps'
+Info 'Run Setup-PSConsole.ps1 -AddOnsOnly to add integrations later.'
+Info 'Configure HTTPS using graph-setup/Set-TlsCertificate.ps1. Verify the service XML path and certificate.'
+Info 'Register WinSW with a read-only account, service logon rights and certificate key access.'
+Info 'Start PSConsole, open https://<host> and sign in with the configured local admin.'
+Info 'For provisioning, finish Config > Department mapping before enabling it.'

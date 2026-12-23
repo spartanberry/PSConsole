@@ -248,6 +248,37 @@ Set them up with the helpers in `graph-setup\` (run **on PSCONSOLE01**):
 
 ---
 
+### Optional add-on wizard
+
+Run `.\Setup-PSConsole.ps1 -AddOnsOnly` on the destination server in Windows PowerShell 5.1.
+The first-run wizard offers the same menu after core setup. Choose comma-separated numbers,
+review the dependencies and confirm. Press Enter to skip everything. The wizard enables bundled
+features by writing configuration. It does not install third-party products, provision tenant
+resources, assign roles, grant consent, restart services or test remote connectivity.
+
+1. Restrict the data folder to administrators and the service identity before entering secrets.
+   Machine-scoped DPAPI depends on local file access controls. Use the default data directory
+   for the bundled service. A custom DataDir only changes where setup writes files.
+2. In [Microsoft Entra](https://entra.microsoft.com), [register](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app)
+   separate single-tenant applications as prompted. Choose application permissions for the
+   selected features and have an authorized administrator grant consent. For existing apps,
+   review the additional grants in the portal. The wizard cannot verify consent.
+3. Enter the tenant and client IDs, then paste the [secret value](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials)
+   only at the masked helper prompt. Track expiry outside PSConsole. For [Exchange Online](https://learn.microsoft.com/en-us/powershell/exchange/app-only-auth-powershell-v2),
+   upload the public certificate and configure the service's private key access and Exchange roles.
+4. Verify the resulting features after restarting the service. Existing configuration files,
+   even disabled ones, are preserved. After interruption rerun the same selection. Use the
+   individual helpers for intentional changes or credential rotation.
+
+| Selection | Dependencies and follow-up |
+| --- | --- |
+| Entra reports, Intune, Defender, XDR | Share the read registration. XDR has no independent switch. Configure all desired permissions on that app. |
+| Cloud onboarding, Exchange | Onboarding needs read and write apps. Exchange adds certificate authentication. Provisioning remains off until enabled separately. To assign devices during onboarding, grant DeviceManagementManagedDevices.ReadWrite.All to the write app. Otherwise leave the device blank. |
+| Inventory, Veeam tracking | Complete the site-specific grant in section 8d and prepare the lists. Inventory asks for internal column names. Only request device write permission if reassigning devices. |
+| Veeam, Hyper-V | VB365 shares the Veeam connection. Arrange read access separately. Hyper-V migration remains disabled. |
+| SMTP, Teams | Use STARTTLS for authenticated SMTP. The Teams webhook prompt is masked and no test card is sent. |
+| ServiceDesk Plus, UniFi | Use a trusted SQL certificate. UniFi requires PowerShell 7 at runtime. Add the Network key before the optional Protect key. |
+
 ## 8b. Reports & Veeam (admin)
 
 **Scheduled reports** (standard) - the **Reports** tab. Define a report that runs a catalog script on
@@ -481,7 +512,8 @@ Setup (one-time):
      "fields": { "title": "Title", "owner": "field_2", "dateIssued": "field_16",
        "deploymentStatus": "DeploymentStatus", "computerStatus": "Computer_x0020_Status",
        "intuneStatus": "Intune_x0020_Migration_x0020_Sta", "serial": "field_12", "model": "field_4",
-       "comment": "field_17", "warranty": "field_14", "purchaseDate": "field_15" } }
+       "comment": "field_17", "warranty": "field_14", "purchaseDate": "field_15",
+       "brand": "Brand", "os": "OS", "purchasePrice": "PurchasePrice", "physicalStatus": "PhysicalStatus" } }
    ```
    `Restart-Service PSConsole`, then **Inventory** appears in the sidebar for admins.
 
@@ -526,6 +558,13 @@ this). Single-choice (dropdown/radio) columns take a plain string.
 1. Install prerequisites: Windows Server, PowerShell 5.1, and the Pode module (vendored in
    `modules\Pode`, or `Install-Module Pode`). Install `ExchangeOnlineManagement` if using EXO.
 2. Copy the repo's `psconsole\` contents to `E:\apps\PSConsole` (or the versioned zip).
+   Run `.\Setup-PSConsole.ps1 -Preflight` in Windows PowerShell 5.1 from the extracted root.
+   This checks the shell, bundled application and Pode entry points, TLS helper and readability
+   and JSON syntax of existing core files. It does not write files, check write access, validate
+   configuration values, or test HTTPS. Missing WinSW files are warnings for manual hosting.
+   Before registration, replace the sample path and certificate placeholder in the service XML.
+   For upgrades, back up the entire data directory and service configuration first. Do not use
+   `-Force` to upgrade. It replaces existing settings with first-run defaults and prompt responses.
 3. Install a TLS cert; note its thumbprint. Register the WinSW service (`service\PSConsole.xml`) with
    the port + cert thumbprint. Grant `zpsconsole` "Log on as a service".
 4. **Create `data\`** (gitignored, so not in the repo). The fastest path is the guided first-run

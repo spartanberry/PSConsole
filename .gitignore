@@ -20,3 +20,7 @@ tmp/
 *.log
 *.tmp
 *.bak
+
+installer/bin/
+installer/obj/
+installer/__pycache__/
