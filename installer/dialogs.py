@@ -26,7 +26,7 @@ def add_dialogs(tmp):
             events.append((name,label,'EndDialog',action,'1',2))
 
     dialog('Welcome','Install PSConsole [ProductVersion]',
-           'Install the server in [INSTALLDIR]. The Windows service stays stopped until you configure HTTPS. '
+           'Install the server in [INSTALLDIR]. On a new installation, the service stays stopped until you configure HTTPS. '
            'After installation, open PSConsole Configuration from Start to configure accounts, optional integrations and HTTPS.',
            [('Install','Return'),('Cancel','Exit')])
     dialog('Maintain','Manage PSConsole',
@@ -51,8 +51,8 @@ def add_dialogs(tmp):
         (1709,'[2]'),(1920,'Service [2] could not start. Check the service identity and Windows Application log.'),
         (1923,'Service [2] could not be installed. Check service registration and administrator privileges.')])
     table('TextStyle' ,'TextStyle FaceName Size Color StyleBits','s72 l32 i2 I4 I2','TextStyle',
-          [('BodyFont','Segoe UI',9,0,0),('HeadingFont','Segoe UI',15,0x432B12,1),
-           ('BrandFont','Segoe UI',9,0x666900,1)])
+          [('BodyFont','Segoe UI',9,'',0),('HeadingFont','Segoe UI',15,'',1),
+           ('BrandFont','Segoe UI',9,'',1)])
     table('Dialog','Dialog HCentering VCentering Width Height Attributes Title Control_First Control_Default Control_Cancel',
           's72 i2 i2 i2 i2 I4 L128 s50 S50 S50','Dialog',dialogs)
     table('Control','Dialog_ Control Type X Y Width Height Attributes Property Text Control_Next Help',

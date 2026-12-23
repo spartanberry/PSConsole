@@ -57,12 +57,12 @@ payload before signing. Increase the three-part VERSION for each new MSI release
 
 ## Grouped setup and Azure help
 
-For local-only setup, open **Configure administrator and directory**, enter the
-username and password twice on one form, then answer **No** to directory login.
+For local-only setup, open **Administrator and directory**, enter the
+username once and password twice on one form, then answer **No** to directory login.
 Skip optional integrations and go straight to HTTPS. Existing core files are
 kept. To change an existing directory configuration, use Config in PSConsole.
 
-**Choose optional integrations** opens a checklist. Select the services you
+**Integrations (optional)** opens a checklist. Select the services you
 use and choose **Review** to see dependencies before saving. Identity details
 and consent appear together for each Graph registration. Each app still needs
 its own client ID. Secret fields are masked. If you cancel, existing files and

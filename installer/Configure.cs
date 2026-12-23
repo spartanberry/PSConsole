@@ -32,7 +32,7 @@ public static partial class Wizard {
                 owner.Controls.Add(button);
             }
             owner.Controls.Add(new Label {Left=28, Top=330, Width=560, Height=78,
-                Text="Start with your administrator account. Set up HTTPS before checking sign-in. You can add integrations later from Start > PSConsole Configuration."});
+                Text="Existing settings are retained. Set up HTTPS before checking sign-in. Add integrations later from Start > PSConsole Configuration."});
             owner.Controls.Add(GuideButton(owner,26,403));
             Application.Run(owner);
         }
@@ -87,7 +87,7 @@ public static partial class Wizard {
             var help=new TextBox { BackColor=SystemColors.Window,Left=20,Top=66,Width=610,Height=237,ReadOnly=true,Multiline=true,
                 ScrollBars=ScrollBars.Vertical,Text=Notes.ToString(),TabStop=false };
             Notes.Clear();
-            var field=new TextBox { Left=20,Top=375,Width=610,UseSystemPasswordChar=secret,TabIndex=0 };
+            var field=new TextBox { Left=20,Top=375,Width=610,UseSystemPasswordChar=secret,AccessibleName=caption,TabIndex=0 };
             var next=new Button { Left=510,Top=435,Width=120,Height=38,Text="Continue",DialogResult=DialogResult.OK };
             var cancel=new Button { Left=375,Top=435,Width=120,Height=38,Text="Cancel",DialogResult=DialogResult.Cancel };
             StyleButton(next,true);
