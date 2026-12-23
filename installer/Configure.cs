@@ -19,20 +19,20 @@ public static partial class Wizard {
         using (owner = new Form { Text="PSConsole configuration", ClientSize=new Size(620,462),
             StartPosition=FormStartPosition.CenterScreen, Font=new Font("Segoe UI",10), MaximizeBox=false,
             FormBorderStyle=FormBorderStyle.FixedDialog }) {
-            owner.Controls.Add(new Label { Text="Set up PSConsole", Font=new Font("Segoe UI",19),
-                Left=24, Top=18, Width=560, Height=50 });
-            string[] titles = {"1   Configure administrator and directory", "2   Choose optional integrations",
-                "3   Configure HTTPS and start the service", "4   Check HTTPS sign-in"};
+            StylePage(owner,"Set up PSConsole",64);
+            string[] titles = {"01     Administrator and directory", "02     Integrations  (optional)",
+                "03     HTTPS and service startup", "04     Check HTTPS sign-in"};
             string[] modes = {"Core","Options","Service","Check"};
             for(int i=0;i<modes.Length;i++) {
                 var mode=modes[i];
                 var button=new Button {Text=titles[i], Left=26, Top=82+i*59, Width=565, Height=47,
                     TextAlign=ContentAlignment.MiddleLeft, Padding=new Padding(12,0,0,0)};
+                StyleButton(button);
                 button.Click += (s,e) => Run(mode);
                 owner.Controls.Add(button);
             }
             owner.Controls.Add(new Label {Left=28, Top=330, Width=560, Height=78,
-                Text="Use this tool again from Start > PSConsole Configuration. Existing settings are retained. For a new installation, complete steps 1 and 3 before checking sign-in."});
+                Text="Start with your administrator account. Set up HTTPS before checking sign-in. You can add integrations later from Start > PSConsole Configuration."});
             owner.Controls.Add(GuideButton(owner,26,403));
             Application.Run(owner);
         }
@@ -83,12 +83,15 @@ public static partial class Wizard {
         using(var page=new Form { Text="PSConsole setup", ClientSize=new Size(650,500),
             StartPosition=FormStartPosition.CenterParent, Font=owner.Font,
             FormBorderStyle=FormBorderStyle.FixedDialog, MaximizeBox=false, MinimizeBox=false }) {
-            var help=new TextBox { Left=20,Top=18,Width=610,Height=285,ReadOnly=true,Multiline=true,
+            StylePage(page,"PSConsole setup",52);
+            var help=new TextBox { BackColor=SystemColors.Window,Left=20,Top=66,Width=610,Height=237,ReadOnly=true,Multiline=true,
                 ScrollBars=ScrollBars.Vertical,Text=Notes.ToString(),TabStop=false };
             Notes.Clear();
             var field=new TextBox { Left=20,Top=375,Width=610,UseSystemPasswordChar=secret,TabIndex=0 };
             var next=new Button { Left=510,Top=435,Width=120,Height=38,Text="Continue",DialogResult=DialogResult.OK };
             var cancel=new Button { Left=375,Top=435,Width=120,Height=38,Text="Cancel",DialogResult=DialogResult.Cancel };
+            StyleButton(next,true);
+            StyleButton(cancel);
             page.Controls.AddRange(new Control[]{help,new Label{Left=20,Top=316,Width=610,Height=55,Text=caption},field,next,cancel});
             page.Controls.Add(GuideButton(page,20,435,help.Text));
             page.AcceptButton=next;

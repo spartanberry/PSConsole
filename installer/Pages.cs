@@ -7,8 +7,34 @@ using System.Security;
 using System.Windows.Forms;
 
 public static partial class Wizard {
+    static readonly Color Ink=Color.FromArgb(18,43,67);
+    static readonly Color Accent=Color.FromArgb(0,105,102);
+    static readonly Color Canvas=Color.FromArgb(239,244,248);
+
+    static void StylePage(Form page,string title,int height) {
+        bool contrast=SystemInformation.HighContrast;
+        page.BackColor=contrast ? SystemColors.Control : Canvas;
+        page.ForeColor=contrast ? SystemColors.ControlText : Ink;
+        page.Controls.Add(new Label {Text=title,Left=0,Top=0,Width=page.ClientSize.Width,Height=height,
+            Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right,Padding=new Padding(22,0,0,0),
+            TextAlign=ContentAlignment.MiddleLeft,Font=new Font("Segoe UI",16,FontStyle.Bold),
+            BackColor=contrast ? SystemColors.Highlight : Ink,ForeColor=contrast ? SystemColors.HighlightText : Color.White});
+    }
+
+    static void StyleButton(Button button,bool primary=false) {
+        if(SystemInformation.HighContrast) return;
+        button.FlatStyle=FlatStyle.Flat;
+        button.BackColor=primary ? Accent : Color.White;
+        button.ForeColor=primary ? Color.White : Ink;
+        button.FlatAppearance.BorderColor=primary ? Accent : Color.FromArgb(190,205,217);
+        button.FlatAppearance.MouseOverBackColor=primary ? Color.FromArgb(0,83,82) : Color.FromArgb(222,241,243);
+        button.FlatAppearance.MouseDownBackColor=primary ? Ink : Color.FromArgb(198,229,233);
+    }
+
     static Button ActionButton(string text,int x,int y,int width=120) {
-        return new Button {Text=text,Left=x,Top=y,Width=width,Height=35,FlatStyle=FlatStyle.System};
+        var button=new Button {Text=text,Left=x,Top=y,Width=width,Height=35,FlatStyle=FlatStyle.System};
+        StyleButton(button);
+        return button;
     }
 
     static Button GuideButton(Form parent,int x,int y,string context="") {
@@ -20,13 +46,16 @@ public static partial class Wizard {
     static void ShowGuide(Form parent,string context) {
         using(var guide=new Form {Text="Azure setup guide",Font=owner.Font,ClientSize=new Size(710,485),
                 StartPosition=FormStartPosition.CenterParent,MinimizeBox=false,MinimumSize=new Size(520,410)}) {
-            var tabs=new TabControl {Dock=DockStyle.Fill};
+            var tabs=new TabControl {Dock=DockStyle.Fill,Padding=new Point(8,6)};
+            StylePage(guide,"Azure setup guide",52);
+            guide.Controls[0].Dock=DockStyle.Top;
             var close=ActionButton("Close guide",0,0);
             close.Dock=DockStyle.Bottom;
             close.DialogResult=DialogResult.Cancel;
             guide.CancelButton=close;
             guide.Controls.Add(tabs);
             guide.Controls.Add(close);
+            tabs.BringToFront();
             var chapters=new Dictionary<string,string> {
                 {"Start here", @"Only configure the services you selected. No Azure account is needed for a local sign-in.
 
@@ -77,7 +106,7 @@ Confirm the write grant matches the app ID. Use an existing list for this grant.
             foreach(var chapter in chapters) {
                 var tab=new TabPage(chapter.Key);
                 tab.Controls.Add(new TextBox {Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,
-                    BackColor=Color.White,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,
+                    BackColor=SystemColors.Window,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,
                     Text=chapter.Value.Replace("\r\n","\n").Replace("\n","\r\n"),Font=new Font("Segoe UI",11)});
                 tab.Padding=new Padding(16);
                 tabs.TabPages.Add(tab);
@@ -92,16 +121,18 @@ Confirm the write grant matches the app ID. Use an existing list for this grant.
         Notes.Clear();
         using(var page=new Form {Text="PSConsole configuration",Font=owner.Font,ClientSize=new Size(720,570),
             StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false}) {
-            var body=new Panel {Left=20,Top=65,Width=680,Height=432,AutoScroll=true,BackColor=Color.White};
+            var body=new Panel {Left=20,Top=65,Width=680,Height=432,AutoScroll=true,BackColor=SystemColors.Window};
+            StylePage(page,title,58);
             var save=ActionButton("Continue",574,516);
+            StyleButton(save,true);
             var cancel=ActionButton("Cancel",444,516);
             cancel.DialogResult=DialogResult.Cancel;
-            page.Controls.AddRange(new Control[]{new Label {Text=title,Left=22,Top=16,Width=670,Height=43,
-                Font=new Font("Segoe UI",17)},body,GuideButton(page,20,516,hint),cancel,save});
+            page.Controls.AddRange(new Control[]{body,GuideButton(page,20,516,hint),cancel,save});
             page.CancelButton=cancel;
-            var info=new Label {Text=hint,AutoSize=true,MaximumSize=new Size(616,0),Left=16,Top=14,ForeColor=Color.FromArgb(45,69,92)};
+            var info=new Label {Text=hint,AutoSize=true,MaximumSize=new Size(616,0),Left=16,Top=14,ForeColor=SystemInformation.HighContrast ? SystemColors.WindowText : Ink,BackColor=SystemInformation.HighContrast ? SystemColors.Window : Canvas,Padding=new Padding(10)};
+            if(SystemInformation.HighContrast) body.ForeColor=SystemColors.WindowText;
             body.Controls.Add(info);
-            int y=info.Bottom+15;
+            int y=info.Top+info.GetPreferredSize(new Size(616,0)).Height+15;
             var controls=new List<Control>();
             for(int i=0;i<labels.Length;i++) {
                 Control c;
