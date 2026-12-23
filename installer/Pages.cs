@@ -104,9 +104,9 @@ Confirm the write grant matches the app ID. Use an existing list for this grant.
             };
             if(!String.IsNullOrWhiteSpace(context)) chapters.Add("This step",context);
             foreach(var chapter in chapters) {
-                var tab=new TabPage(chapter.Key);
+                var tab=new TabPage(chapter.Key) {BackColor=SystemColors.Window};
                 tab.Controls.Add(new TextBox {Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,
-                    BackColor=SystemColors.Window,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,
+                    BackColor=SystemColors.Window,ForeColor=SystemColors.WindowText,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,
                     Text=chapter.Value.Replace("\r\n","\n").Replace("\n","\r\n"),Font=new Font("Segoe UI",11)});
                 tab.Padding=new Padding(16);
                 tabs.TabPages.Add(tab);
@@ -121,7 +121,7 @@ Confirm the write grant matches the app ID. Use an existing list for this grant.
         Notes.Clear();
         using(var page=new Form {Text="PSConsole configuration",Font=owner.Font,ClientSize=new Size(720,570),
             StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false}) {
-            var body=new Panel {Left=20,Top=65,Width=680,Height=432,AutoScroll=true,BackColor=SystemColors.Window};
+            var body=new Panel {Left=20,Top=78,Width=680,Height=419,AutoScroll=true,BackColor=SystemColors.Window};
             StylePage(page,title,58);
             var save=ActionButton("Continue",574,516);
             StyleButton(save,true);
@@ -129,7 +129,7 @@ Confirm the write grant matches the app ID. Use an existing list for this grant.
             cancel.DialogResult=DialogResult.Cancel;
             page.Controls.AddRange(new Control[]{body,GuideButton(page,20,516,hint),cancel,save});
             page.CancelButton=cancel;
-            var info=new Label {Text=hint,AutoSize=true,MaximumSize=new Size(616,0),Left=16,Top=14,ForeColor=SystemInformation.HighContrast ? SystemColors.WindowText : Ink,BackColor=SystemInformation.HighContrast ? SystemColors.Window : Canvas,Padding=new Padding(10)};
+            var info=new Label {Text=hint,AutoSize=true,MinimumSize=new Size(616,0),MaximumSize=new Size(616,0),Left=16,Top=14,ForeColor=SystemInformation.HighContrast ? SystemColors.WindowText : Ink,BackColor=SystemInformation.HighContrast ? SystemColors.Window : Canvas,Padding=new Padding(10)};
             if(SystemInformation.HighContrast) body.ForeColor=SystemColors.WindowText;
             body.Controls.Add(info);
             int y=info.Top+info.GetPreferredSize(new Size(616,0)).Height+15;

@@ -25,13 +25,13 @@ public static partial class Wizard {
             string[] modes = {"Core","Options","Service","Check"};
             for(int i=0;i<modes.Length;i++) {
                 var mode=modes[i];
-                var button=new Button {Text=titles[i], Left=26, Top=82+i*59, Width=565, Height=47,
+                var button=new Button {Text=titles[i], AccessibleName="Step "+(i+1)+" "+titles[i].Substring(2).Trim(), Left=26, Top=82+i*59, Width=565, Height=47,
                     TextAlign=ContentAlignment.MiddleLeft, Padding=new Padding(12,0,0,0)};
                 StyleButton(button);
                 button.Click += (s,e) => Run(mode);
                 owner.Controls.Add(button);
             }
-            owner.Controls.Add(new Label {Left=28, Top=330, Width=560, Height=78,
+            owner.Controls.Add(new Label {Left=28, Top=330, Width=560, Height=64,
                 Text="Existing settings are retained. Set up HTTPS before checking sign-in. Add integrations later from Start > PSConsole Configuration."});
             owner.Controls.Add(GuideButton(owner,26,403));
             Application.Run(owner);
@@ -85,11 +85,11 @@ public static partial class Wizard {
             FormBorderStyle=FormBorderStyle.FixedDialog, MaximizeBox=false, MinimizeBox=false }) {
             StylePage(page,"PSConsole setup",52);
             var help=new TextBox { BackColor=SystemColors.Window,Left=20,Top=66,Width=610,Height=237,ReadOnly=true,Multiline=true,
-                ScrollBars=ScrollBars.Vertical,Text=Notes.ToString(),TabStop=false };
+                ScrollBars=ScrollBars.Vertical,Text=Notes.ToString(),TabStop=true,AccessibleName="Setup instructions",ForeColor=SystemColors.WindowText };
             Notes.Clear();
-            var field=new TextBox { Left=20,Top=375,Width=610,UseSystemPasswordChar=secret,AccessibleName=caption,TabIndex=0 };
-            var next=new Button { Left=510,Top=435,Width=120,Height=38,Text="Continue",DialogResult=DialogResult.OK };
-            var cancel=new Button { Left=375,Top=435,Width=120,Height=38,Text="Cancel",DialogResult=DialogResult.Cancel };
+            var field=new TextBox { Left=20,Top=375,Width=610,UseSystemPasswordChar=secret,ForeColor=SystemColors.WindowText,AccessibleName=caption,TabIndex=0 };
+            var next=new Button { Left=510,Top=435,Width=120,Height=35,Text="Continue",DialogResult=DialogResult.OK };
+            var cancel=new Button { Left=375,Top=435,Width=120,Height=35,Text="Cancel",DialogResult=DialogResult.Cancel };
             StyleButton(next,true);
             StyleButton(cancel);
             page.Controls.AddRange(new Control[]{help,new Label{Left=20,Top=316,Width=610,Height=55,Text=caption},field,next,cancel});
